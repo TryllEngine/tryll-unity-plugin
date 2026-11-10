@@ -110,7 +110,7 @@ namespace Tryll.Client.Editor
 
         private const string MissingWorkflowAssetNotice =
             "Assign a Workflow Asset. The component cannot create an agent without one. " +
-            "Create ▸ Tryll ▸ Workflow Asset, then assign it above.";
+            TryllAgentComponent.MissingWorkflowAssetHint;
 
         private static readonly GUIContent OverridesFoldoutLabel = new GUIContent(
             "Variable Overrides",

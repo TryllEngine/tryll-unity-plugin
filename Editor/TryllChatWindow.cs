@@ -1081,7 +1081,7 @@ namespace Tryll.Client.Editor
             SyncConfigFromFields();
             RememberLiveSceneRefs();
             PushSceneRefsToFields();
-            if (_settings == null) { RejectStart("Assign a TryllRuntimeSettings asset"); return; }
+            if (_settings == null) { RejectStart(TryllEditorSession.MissingSettingsMessage); return; }
             if (_agent    == null) { RejectStart(MissingAgentMessage("starting")); return; }
             if (_voiceSource == TryllChatVoiceSource.Component && ResolvedVoice == null)
             {
@@ -1737,7 +1737,8 @@ namespace Tryll.Client.Editor
             return !string.IsNullOrEmpty(_agentGlobalId)
                 ? "Agent Component reference was lost after domain reload. "
                   + $"Re-assign it from the scene, then {action}."
-                : $"Assign an Agent Component before {action}.";
+                : $"Assign an Agent Component before {action}: a scene GameObject with a "
+                  + "Tryll Agent Component (Add Component ▸ Tryll ▸ Tryll Agent Component).";
         }
 
         private static void Warn(string msg)

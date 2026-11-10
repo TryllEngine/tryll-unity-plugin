@@ -14,9 +14,13 @@ namespace Tryll.Client.Editor
         internal const string Website = "https://tryllengine.com";
         internal const string Docs = TryllDocs.BaseUrl;
         internal const string GettingStarted = TryllDocs.GettingStartedUnity;
-        /// <summary>What telemetry the server sends; the Welcome window's "Telemetry" button.
-        /// The licence text itself is the package's LICENSE.md (<see cref="TryllLicence"/>).</summary>
+        /// <summary>What telemetry the server sends; the Welcome window's "Telemetry" button.</summary>
         internal const string Telemetry = TryllDocs.Telemetry;
+        /// <summary>
+        /// The licence page of this version's docs, which renders the package's LICENSE.md
+        /// (<see cref="TryllLicence"/>); the Welcome window's "Read the licence" button.
+        /// </summary>
+        internal const string Licence = TryllDocs.Licence;
         /// <summary>How to report a bug; the Help &amp; Community window's "Report a bug" button.</summary>
         internal const string ReportBug = TryllDocs.ReportABug;
         internal const string GitHub = "https://github.com/TryllEngine";

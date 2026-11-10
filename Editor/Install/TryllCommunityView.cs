@@ -112,6 +112,18 @@ namespace Tryll.Client.Editor
                 Application.OpenURL(pinned);
         }
 
+        /// <summary>Test seam: receives the path instead of the OS.</summary>
+        internal static Action<string> DebugOpenFileForTests;
+
+        /// <summary>Opens a local file in the OS default app.</summary>
+        internal static void OpenFile(string path)
+        {
+            if (DebugOpenFileForTests != null)
+                DebugOpenFileForTests(path);
+            else
+                EditorUtility.OpenWithDefaultApp(path);
+        }
+
         /// <summary>Rounded chip that opens <paramref name="url"/>; the tooltip shows the address.</summary>
         internal static Button LinkChip(string label, string url)
         {

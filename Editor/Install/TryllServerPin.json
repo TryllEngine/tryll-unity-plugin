@@ -1,21 +1,21 @@
 {
   "schema": 1,
-  "version": "0.10.1",
+  "version": "0.10.2",
   "protocol_version": 29,
-  "base_url": "https://github.com/TryllEngine/tryll-unity-plugin/releases/download/v0.10.1/",
+  "base_url": "https://github.com/TryllEngine/tryll-unity-plugin/releases/download/v0.10.2/",
   "channel": "public",
   "variants": [
     {
       "name": "lite",
-      "file": "tryll-server-0.10.1-win64-lite.zip",
-      "size": 29177739,
-      "sha256": "0fe72982443d3794ef60c584502688679bc7c0a02de789602e6bfc01fae24002"
+      "file": "tryll-server-0.10.2-win64-lite.zip",
+      "size": 29177762,
+      "sha256": "26f4127be76a55c089e4aa776a1adaa85853935cdc246c290f249c1181bf8077"
     },
     {
       "name": "full",
-      "file": "tryll-server-0.10.1-win64-full.zip",
-      "size": 847983568,
-      "sha256": "485fe9c0d2521bf42ce59ab95bb9b9ed8768938729e070660c4680a8de184e6f"
+      "file": "tryll-server-0.10.2-win64-full.zip",
+      "size": 847983592,
+      "sha256": "db4815aed4c19dd16fe362accf738c051481318a6f144450d27f4a82a2d27068"
     }
   ]
 }

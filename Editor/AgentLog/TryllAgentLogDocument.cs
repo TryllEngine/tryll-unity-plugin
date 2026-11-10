@@ -18,6 +18,8 @@ namespace Tryll.Client.Editor.AgentLog
             var snap = new TryllAgentLogExportSnapshot
             {
                 HostVersion = UnityEngine.Application.unityVersion ?? "",
+                // Same number the Welcome and Help windows show (a dev checkout reads VERSION).
+                PluginVersion = TryllVersionLookup.Client(),
                 ProjectName = UnityEditor.PlayerSettings.productName ?? "",
                 Os = System.Runtime.InteropServices.RuntimeInformation.OSDescription ?? "",
                 CaptureState = CaptureName(store.State),

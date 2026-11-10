@@ -29,7 +29,7 @@ namespace Tryll.Client.Internal
     {
         public string Host = "unity";
         public string HostVersion = "";
-        public string PluginVersion = "0.9.0-DEV";
+        public string PluginVersion = Tryll.Client.TryllVersion.Version;
         public string ProjectName = "";
         public string Os = "";
         public uint ProtocolVersion = Tryll.Client.TryllProtocol.Version;

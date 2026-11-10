@@ -92,7 +92,7 @@ namespace Tryll.Client.Editor
         public const string WelcomeLicenceWithdraw = "Withdraw";
         public const string WelcomeLicenceRead = "Read the licence";
         public const string WelcomeTelemetryLink = "Telemetry";
-        public const string WelcomeLicenceViewerTitle = "Tryll Runtime Licence";
+        public const string WelcomeLicenceLocalCopy = "Open local copy";
         public const string TextEditorOpen = "Edit in a window";
         public const string TextEditorTitle = "Edit {field}";
         public const string TextEditorGone = "This field is gone: its object was deleted or reloaded. Open it again from the inspector.";

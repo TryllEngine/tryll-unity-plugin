@@ -30,6 +30,10 @@ namespace Tryll.Client.Editor
     /// </summary>
     internal sealed class TryllEditorSession
     {
+        /// <summary>Shown when no settings asset is assigned; names the menu that makes one.</summary>
+        internal const string MissingSettingsMessage =
+            "Assign a TryllRuntimeSettings asset (Create ▸ Tryll ▸ Runtime Settings).";
+
         public enum State { Idle, LaunchingServer, Connecting, Configuring, CheckingModels, Ready, Error }
 
         public State CurrentState { get; private set; } = State.Idle;
@@ -78,7 +82,7 @@ namespace Tryll.Client.Editor
 
         public void Start()
         {
-            if (_settings == null) { Fail("Assign a TryllRuntimeSettings asset"); return; }
+            if (_settings == null) { Fail(MissingSettingsMessage); return; }
             if (CurrentState != State.Idle && CurrentState != State.Error)
             {
                 Fail("Session already starting");

@@ -33,6 +33,17 @@ namespace Tryll.Client
     [HelpURL(TryllDocs.TryllAgentComponent)]
     public sealed class TryllAgentComponent : MonoBehaviour
     {
+        /// <summary>
+        /// How to clear a missing Workflow Asset. Shared by the runtime error and the
+        /// Inspector notice, so the Console names the same next step the Inspector does.
+        /// </summary>
+        internal const string MissingWorkflowAssetHint =
+            "Create ▸ Tryll ▸ Workflow Asset, then assign it to the component's Workflow Asset field.";
+
+        internal const string MissingWorkflowAssetError =
+            "TryllAgentComponent.CreateAgent: WorkflowAsset is not assigned. " + MissingWorkflowAssetHint
+            + " Getting started: " + TryllDocs.GettingStartedUnity;
+
         // ── Inspector fields ───────────────────────────────────────────────────
 
         [Tooltip("Workflow graph asset to use when creating the agent. Required.")]
@@ -410,7 +421,7 @@ namespace Tryll.Client
             {
                 ClearCreateState();
                 var missing = new TryllError(TryllErrorCode.GraphCompilationFailed,
-                    "TryllAgentComponent.CreateAgent: WorkflowAsset is not assigned");
+                    MissingWorkflowAssetError);
                 TryllLog.Error(missing.Message);
                 OnError.Invoke(missing);
                 return;

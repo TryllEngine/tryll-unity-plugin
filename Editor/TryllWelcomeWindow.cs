@@ -32,6 +32,7 @@ namespace Tryll.Client.Editor
         internal const string ElementLicenceAccept = "tryll-welcome-licence-accept";
         internal const string ElementLicenceWithdraw = "tryll-welcome-licence-withdraw";
         internal const string ElementLicenceRead = "tryll-welcome-licence-read";
+        internal const string ElementLicenceLocalCopy = "tryll-welcome-licence-local-copy";
         internal const string ElementLicencePending = "tryll-welcome-licence-pending";
         internal const string ElementTelemetry = "tryll-welcome-telemetry";
         internal const string ElementDownloadLite = "tryll-welcome-download-lite";
@@ -230,15 +231,34 @@ namespace Tryll.Client.Editor
             return card;
         }
 
-        /// <summary>"Read the licence" and "Telemetry" in <paramref name="row"/>, drawn by <paramref name="button"/>.</summary>
+        /// <summary>
+        /// "Read the licence", "Open local copy" and "Telemetry" in <paramref name="row"/>, drawn by
+        /// <paramref name="button"/>. "Read" opens this version's docs page, which renders the same
+        /// LICENSE.md; the local copy works offline.
+        /// </summary>
         void AddLicenceLinks(VisualElement row, Func<string, Action, string, Button> button)
         {
-            var read = button(TryllEditorUiContract.WelcomeLicenceRead, TryllLicenceViewerWindow.Open, ElementLicenceRead);
+            var read = button(TryllEditorUiContract.WelcomeLicenceRead, OpenLicenceDocs, ElementLicenceRead);
+            read.tooltip = TryllVersionLookup.PinDocsUrl(TryllCommunityLinks.Licence);
             _readLicence.Add(read);
             row.Add(read);
+            var local = button(TryllEditorUiContract.WelcomeLicenceLocalCopy, OpenLocalLicence, ElementLicenceLocalCopy);
+            _readLicence.Add(local);
+            row.Add(local);
             var telemetry = button(TryllEditorUiContract.WelcomeTelemetryLink, OpenTelemetryDocs, ElementTelemetry);
             telemetry.tooltip = TryllVersionLookup.PinDocsUrl(TryllCommunityLinks.Telemetry);
             row.Add(telemetry);
+        }
+
+        /// <summary>The licence page of this package's docs version: the shipped LICENSE.md, rendered.</summary>
+        static void OpenLicenceDocs() => TryllCommunityView.OpenUrl(TryllCommunityLinks.Licence);
+
+        /// <summary>Offline fallback: the shipped LICENSE.md itself, in the OS default app.</summary>
+        static void OpenLocalLicence()
+        {
+            string path = TryllLicence.FilePath;
+            if (!string.IsNullOrEmpty(path))
+                TryllCommunityView.OpenFile(path);
         }
 
         /// <summary>The online telemetry page: what the server sends and why.</summary>
@@ -495,6 +515,7 @@ namespace Tryll.Client.Editor
         internal bool DebugInstallZipEnabled => _installZip.enabledSelf;
         internal bool DebugLicenceAcceptVisible => _licenceTodo.style.display == DisplayStyle.Flex;
         internal bool DebugReadLicenceVisible => _readLicence.Count > 0 && _readLicence[0].style.display == DisplayStyle.Flex;
+        internal Button DebugReadLicenceButton => rootVisualElement.Q<Button>(ElementLicenceRead);
         internal bool DebugLicencePendingVisible => _licencePending.style.display == DisplayStyle.Flex;
         internal Button DebugTelemetryButton => rootVisualElement.Q<Button>(ElementTelemetry);
         internal string DebugServerStatus => _serverStatus?.text ?? "";
@@ -514,6 +535,8 @@ namespace Tryll.Client.Editor
         internal void DebugSetLicenceForTests(bool accepted) => OnLicenceChanged(accepted);
 
         internal void DebugOpenTelemetryForTests() => OpenTelemetryDocs();
+        internal void DebugReadLicenceForTests() => OpenLicenceDocs();
+        internal void DebugOpenLocalLicenceForTests() => OpenLocalLicence();
 
         /// <summary>Re-read the licence file and state, after a test swapped the file.</summary>
         internal void DebugRefreshForTests() => Refresh();
