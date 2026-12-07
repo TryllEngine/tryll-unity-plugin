@@ -6,14 +6,15 @@ using System;
 using System.IO;
 using System.Net.Sockets;
 using UnityEngine;
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN || UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
 using System.Diagnostics;
 #endif
 
 namespace Tryll.Client.Internal
 {
     /// <summary>
-    /// Process-level helper for launching and killing <c>tryll_server.exe</c>.
+    /// Process-level helper for launching and killing <c>tryll_server.exe</c>
+    /// (<c>tryll_server</c> on macOS; see <see cref="TryllPlatform"/>).
     /// Single static slot — anything in the Unity process (runtime module, editor
     /// window, etc.) shares the same handle so we never spawn two servers by
     /// accident.
@@ -25,7 +26,8 @@ namespace Tryll.Client.Internal
     ///               <c>%LOCALAPPDATA%\Tryll\server\&lt;version&gt;\&lt;full|lite&gt;\</c>
     ///               (<see cref="TryllServerCache"/>), which the Welcome window downloads.
     ///   * Build   → <c>&lt;game&gt;/Server/tryll_server.exe</c>, copied next to the
-    ///               player exe at build time by <c>TryllServerBuildPostprocessor</c>.
+    ///               player exe at build time by <c>TryllServerBuildPostprocessor</c>;
+    ///               on macOS <c>&lt;App&gt;.app/Contents/Resources/Tryll/Server/tryll_server</c>.
     /// </summary>
     public static class TryllServerProcess
     {
@@ -47,33 +49,50 @@ namespace Tryll.Client.Internal
         /// <summary>Release build-variant subfolder under <see cref="PackageServerDir"/>.</summary>
         internal const string ReleaseVariantDir = "Release";
 
-        /// <summary>Server executable file name.</summary>
-        internal const string ExeName = "tryll_server.exe";
+        /// <summary>Server executable file name on this host (<c>tryll_server.exe</c> or <c>tryll_server</c>).</summary>
+        internal static string ExeName => TryllPlatform.ServerExeName;
+
+        /// <summary>
+        /// Server folder inside a macOS player bundle, relative to <c>&lt;App&gt;.app/Contents</c>
+        /// (<c>Application.dataPath</c>): <c>Resources/Tryll/Server</c>. Loose files in the
+        /// bundle root would break code signing.
+        /// </summary>
+        internal static readonly string[] MacBundleServerDir = { "Resources", "Tryll", BuildServerDir };
 
         /// <summary>
         /// Choose the variant subfolder name (<c>Default</c>/<c>Release</c>) under
-        /// <paramref name="serverRoot"/>. The settings selection is only honored when more than
-        /// one subfolder is present; otherwise <c>Default</c> is always used. Falls back to
-        /// <c>Default</c> if the chosen variant folder is missing.
+        /// <paramref name="serverRoot"/>. A variant counts only when it contains
+        /// <c>tryll_server.exe</c>. The settings selection is honored when more than one
+        /// variant has the exe; a single available variant is used regardless of the
+        /// setting. Returns <c>Default</c> when none have the exe, so callers can report
+        /// the server as missing.
         /// </summary>
         public static string ChooseVariantDir(string serverRoot, TryllRuntimeSettings settings)
         {
-            // The variant option only matters when more than one recognized build folder
-            // (Default/Release) is present; otherwise Default is always used.
-            if (VariantDirs(serverRoot).Length <= 1)
+            string[] present = VariantDirs(serverRoot);
+            if (present.Length == 0)
                 return DefaultVariantDir;
+            if (present.Length == 1)
+                return present[0];
 
             string chosen = settings != null && settings.ServerBuildVariant == ServerBuild.Release
                 ? ReleaseVariantDir
                 : DefaultVariantDir;
 
-            return Directory.Exists(Path.Combine(serverRoot, chosen)) ? chosen : DefaultVariantDir;
+            for (int i = 0; i < present.Length; i++)
+            {
+                if (present[i] == chosen)
+                    return chosen;
+            }
+            return present[0];
         }
 
         /// <summary>
-        /// The recognized build-variant subfolders (<c>Default</c>/<c>Release</c>) that actually
-        /// exist under <paramref name="serverRoot"/>. Other folders (e.g. a loose <c>data/</c>)
-        /// are ignored.
+        /// The recognized build-variant subfolders (<c>Default</c>/<c>Release</c>) under
+        /// <paramref name="serverRoot"/> that contain <c>tryll_server.exe</c>. The directory
+        /// alone is not enough: <c>Default</c> always exists because it holds a tracked
+        /// <c>.gitignore</c>, so a directory check would report Debug as available in a
+        /// Release-only build. <see cref="File.Exists"/> follows the symlink.
         /// </summary>
         private static string[] VariantDirs(string serverRoot)
         {
@@ -81,9 +100,40 @@ namespace Tryll.Client.Internal
                 return System.Array.Empty<string>();
 
             var present = new System.Collections.Generic.List<string>(2);
-            if (Directory.Exists(Path.Combine(serverRoot, DefaultVariantDir))) present.Add(DefaultVariantDir);
-            if (Directory.Exists(Path.Combine(serverRoot, ReleaseVariantDir))) present.Add(ReleaseVariantDir);
+            if (VariantHasExe(serverRoot, DefaultVariantDir)) present.Add(DefaultVariantDir);
+            if (VariantHasExe(serverRoot, ReleaseVariantDir)) present.Add(ReleaseVariantDir);
             return present.ToArray();
+        }
+
+        private static bool VariantHasExe(string serverRoot, string variant)
+            => File.Exists(Path.Combine(serverRoot, variant, ExeName));
+
+        /// <summary>
+        /// True when a <c>Default</c> or <c>Release</c> folder exists, even with no exe.
+        /// That is a development package (the committed links) or a partner archive, as
+        /// opposed to a released package that downloads its server. The folder is not a
+        /// launchable variant — see <see cref="VariantDirs"/>.
+        /// </summary>
+        private static bool HasVariantLayout(string serverRoot)
+        {
+            if (string.IsNullOrEmpty(serverRoot))
+                return false;
+            return IsUsableVariantDir(Path.Combine(serverRoot, DefaultVariantDir))
+                || IsUsableVariantDir(Path.Combine(serverRoot, ReleaseVariantDir));
+        }
+
+        /// <summary>
+        /// A variant folder counts unless, on macOS, it holds only the Windows server (e.g. the
+        /// Win64 demo project opened on a Mac). Such a folder is skipped so the Editor falls
+        /// through to the per-user install and offers the macOS download.
+        /// </summary>
+        private static bool IsUsableVariantDir(string dir)
+        {
+            if (!Directory.Exists(dir))
+                return false;
+            return !(TryllPlatform.IsMacOS
+                     && !File.Exists(Path.Combine(dir, TryllPlatform.PosixServerExeName))
+                     && File.Exists(Path.Combine(dir, TryllPlatform.WindowsServerExeName)));
         }
 
 #if UNITY_EDITOR
@@ -98,14 +148,16 @@ namespace Tryll.Client.Internal
         }
 
         /// <summary>
-        /// Recognized build-variant subfolders (<c>Default</c>/<c>Release</c>) present under
-        /// <c>.Server/</c> (Editor only). Used to decide whether to surface the variant option.
+        /// Build-variant subfolders (<c>Default</c>/<c>Release</c>) under <c>.Server/</c> that
+        /// contain <c>tryll_server.exe</c> (Editor only). Used to decide whether to surface
+        /// the variant option.
         /// </summary>
         public static string[] EditorAvailableVariants() => VariantDirs(EditorPackageServerRoot());
 
-        /// <summary>True when the package itself carries a server (<c>.Server/Default</c> or
-        /// <c>.Server/Release</c>): plugin development links and partner archives.</summary>
-        public static bool EditorHasBundledServer() => VariantDirs(EditorPackageServerRoot()).Length > 0;
+        /// <summary>True when the package itself carries a server layout (<c>.Server/Default</c>
+        /// or <c>.Server/Release</c>): plugin development links and partner archives. The exe
+        /// may still be absent until that variant is built.</summary>
+        public static bool EditorHasBundledServer() => HasVariantLayout(EditorPackageServerRoot());
 
         /// <summary>
         /// Folder holding <c>tryll_server.exe</c> in the Editor, in this order:
@@ -120,7 +172,9 @@ namespace Tryll.Client.Internal
         public static string EditorServerDir(TryllRuntimeSettings settings)
         {
             string root = EditorPackageServerRoot();
-            if (VariantDirs(root).Length > 0)
+            // A bundled layout wins even when no exe is built yet, so a development package
+            // reports the empty link instead of falling through to a downloaded install.
+            if (HasVariantLayout(root))
                 return Path.Combine(root, ChooseVariantDir(root, settings));
             string installed = TryllServerCache.FindInstalled(TryllVersion.Version);
             return installed ?? Path.Combine(root, DefaultVariantDir);
@@ -217,9 +271,45 @@ namespace Tryll.Client.Internal
 
         private static string RememberedMode(int port)
             => UnityEditor.EditorPrefs.GetString(ModePrefsKey(port), "");
+
+        private static string LingotionPrefsKey(int port)
+            => "Tryll.Lingotion." + ProjectRootDirectorySafe() + "." + port;
+
+        private static void RememberLingotion(int port, string launchKey)
+        {
+            UnityEditor.EditorPrefs.SetString(LingotionPrefsKey(port), launchKey ?? "");
+        }
+
+        private static string RememberedLingotion(int port)
+            => UnityEditor.EditorPrefs.GetString(LingotionPrefsKey(port), "");
 #endif
 
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+        /// <summary>
+        /// Environment variable that carries the Lingotion licence key to an editor
+        /// server. Never a CLI argument: command lines are visible to other processes.
+        /// </summary>
+        internal const string LingotionLicenceKeyEnvVar = "TRYLL_LINGOTION_LICENSE_KEY";
+
+        /// <summary>
+        /// What a running server must match for Lingotion: the folder, and (editor
+        /// only) a hash of the licence key, so changing either restarts the server.
+        /// The key itself is never stored here.
+        /// </summary>
+        internal static string LingotionLaunchKey(TryllRuntimeSettings settings, string licenceKey)
+        {
+            string folder = settings != null ? settings.ResolveLingotionFolderForLaunch() : string.Empty;
+            if (folder.Length == 0)
+                return string.Empty;
+            if (string.IsNullOrEmpty(licenceKey))
+                return folder;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(licenceKey));
+                return folder + "|" + BitConverter.ToString(hash, 0, 8).Replace("-", "");
+            }
+        }
+
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN || UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
         private static Process s_process;
         private static string s_launchedLlamaCppBackend;
         private static string s_launchedSaveRoot;
@@ -227,6 +317,7 @@ namespace Tryll.Client.Internal
         private static string s_launchedProjectName;
         private static string s_launchedMode;
         private static string s_launchedUserModelsCatalog;
+        private static string s_launchedLingotion;
         /// <summary>
         /// True after <see cref="WaitForTcpReady"/> observed the owned child accepting.
         /// Distinguishes a warming cold start (alive, not listening yet) from a
@@ -537,6 +628,7 @@ namespace Tryll.Client.Internal
                     return false;
                 }
 
+                var attemptStart = System.DateTime.UtcNow;
                 try
                 {
                     using var probe = new TcpClient();
@@ -557,12 +649,25 @@ namespace Tryll.Client.Internal
                 {
                     // Connection refused / not listening yet — keep polling.
                 }
+
+                // Pace attempts to one per 200 ms. A refused loopback connect fails at
+                // once on macOS (RST), which would otherwise spin this loop; on Windows
+                // the connect retries for longer than 200 ms, so this never sleeps there.
+                int remainingMs = 200 - (int)(System.DateTime.UtcNow - attemptStart).TotalMilliseconds;
+                if (remainingMs > 0)
+                    System.Threading.Thread.Sleep(remainingMs);
             }
             return false; // timed out while still running; exitCode stays null
         }
 
         static string QuoteCliArg(string value)
         {
+            // Mono/IL2CPP on macOS split Arguments with POSIX shell rules
+            // (g_shell_parse_argv): an unquoted ' or \ breaks the launch, so always
+            // double-quote and escape the characters special inside double quotes.
+            if (TryllPlatform.IsMacOS)
+                return "\"" + (value ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"")
+                    .Replace("$", "\\$").Replace("`", "\\`") + "\"";
             if (string.IsNullOrEmpty(value))
                 return "\"\"";
             if (value.IndexOfAny(new[] { ' ', '\t', '"' }) < 0)
@@ -581,6 +686,33 @@ namespace Tryll.Client.Internal
 
         internal const string TryllDevMode  = "tryll-dev";
         internal const string ClientDevMode = "client-dev";
+        /// <summary>The only mode a packaged player launches.</summary>
+        internal const string ClientProdMode = "client-prod";
+
+        /// <summary>
+        /// Why a launch must not go ahead with <paramref name="storageRoot"/>, or null.
+        /// A storage root inside a signed macOS <c>.app</c> must stay read-only: writing
+        /// there breaks the code signature and fails under App Translocation. Only
+        /// <c>client-prod</c> treats the storage root as read-only (model download and
+        /// delete are rejected with <c>6009 ModelManagementDisabled</c>, the download
+        /// registry is never written, derived files are never built), so any other mode
+        /// is refused. Pure, so EditMode tests can call it on Windows.
+        /// </summary>
+        internal static string ReadOnlyStorageRootError(
+            string mode, string storageRoot, bool storageRootInsideAppBundle)
+        {
+            if (!storageRootInsideAppBundle
+                || string.Equals(mode, ClientProdMode, StringComparison.Ordinal))
+                return null;
+            return $"the storage root '{storageRoot}' is inside the signed app bundle, which " +
+                   $"must stay read-only, but the server would start in '{mode}' mode, which " +
+                   $"may download models into it. Only '{ClientProdMode}' may use a storage " +
+                   "root inside the bundle.";
+        }
+
+#if !UNITY_EDITOR
+        private static bool s_loggedReadOnlyStorageRoot;
+#endif
 
 #if UNITY_EDITOR
         /// <summary>
@@ -645,7 +777,7 @@ namespace Tryll.Client.Internal
         internal static string ResolveLaunchMode()
         {
 #if !UNITY_EDITOR
-            return "client-prod";
+            return ClientProdMode;
 #else
             string envRaw = Environment.GetEnvironmentVariable(ServerModeEnvVar);
             string envMode = NormalizeLaunchMode(envRaw);
@@ -694,6 +826,7 @@ namespace Tryll.Client.Internal
             sb.Append(" --llama-backend ").Append(wantedBackend);
             sb.Append(" --allow-absolute-save-paths");
             sb.Append(" --mode ").Append(mode);
+            sb.Append(" --launcher unity");
 #if !UNITY_EDITOR
             string logDir = Path.GetFullPath(Path.Combine(
                 Application.persistentDataPath, "Tryll", "logs"));
@@ -731,6 +864,11 @@ namespace Tryll.Client.Internal
             }
             if (!string.IsNullOrEmpty(wantedUserCatalog))
                 sb.Append(" --user-models-path ").Append(QuoteCliArg(wantedUserCatalog));
+            // Lingotion voices: a folder inside the storage root. Players pass it too,
+            // because the folder ships with the build.
+            string lingotionFolder = settings != null ? settings.ResolveLingotionFolderForLaunch() : null;
+            if (!string.IsNullOrEmpty(lingotionFolder))
+                sb.Append(" --lingotion-dir ").Append(QuoteCliArg(lingotionFolder));
             // Extra drop-ins, when a project still uses Tryll/models.d.
             string userModelsDir = Path.Combine(
                 TryllRuntimeSettings.ProjectRootDirectory(), "Tryll", "models.d");
@@ -750,6 +888,11 @@ namespace Tryll.Client.Internal
         public static bool TryLaunch(TryllRuntimeSettings settings, out string error)
         {
             error = null;
+            if (!TryllPlatform.IsSupportedHost)
+            {
+                error = TryllPlatform.UnsupportedHostMessage;
+                return false;
+            }
 #if UNITY_EDITOR
             // The editor starts or reuses a server only under an accepted licence. Player
             // builds compile without this block, so a shipped game is never gated.
@@ -769,7 +912,10 @@ namespace Tryll.Client.Internal
                 return false;
             }
 #endif
-            string wantedBackend = settings != null ? settings.LlamaCppBackendCliValue() : "vulkan";
+            // No settings asset: the field default (Vulkan), which is "auto" (Metal) on macOS.
+            string wantedBackend = settings != null
+                ? settings.LlamaCppBackendCliValue()
+                : TryllRuntimeSettings.LlamaCppBackendCliValue(TryllLlamaCppBackend.Vulkan, TryllPlatform.IsMacOS);
             string wantedSaveRoot = settings != null
                 ? settings.ResolveSaveDataFolderForLaunch()
                 : TryllRuntimeSettings.ResolveSaveDataFolderForLaunch(string.Empty);
@@ -790,7 +936,28 @@ namespace Tryll.Client.Internal
                 wantedSaveRoot = DebugSaveRootForTests;
             if (DebugNoUserCatalogsForTests)
                 wantedUserCatalog = string.Empty;
+#else
+            // macOS player: the staged storage root (StreamingAssets/Tryll) sits inside
+            // the signed .app. Bundled models stay readable; client-prod never writes
+            // there. Always false on Windows.
+            bool storageInBundle = TryllPlatform.IsInsidePlayerAppBundle(wantedStorageRoot);
+            error = ReadOnlyStorageRootError(ResolveLaunchMode(), wantedStorageRoot, storageInBundle);
+            if (error != null)
+                return false;
+            if (storageInBundle && !s_loggedReadOnlyStorageRoot)
+            {
+                s_loggedReadOnlyStorageRoot = true;
+                TryllLog.Info($"Storage root '{wantedStorageRoot}' is inside the signed app bundle " +
+                              "and is read-only: runtime model downloads and deletes are rejected " +
+                              "(6009 ModelManagementDisabled). Ship every model in the build.");
+            }
 #endif
+#if UNITY_EDITOR
+            string lingotionKey = TryllRuntimeSettings.ReadLingotionLicenceKey();
+#else
+            string lingotionKey = string.Empty; // never in a player build
+#endif
+            string wantedLingotion = LingotionLaunchKey(settings, lingotionKey);
             bool warnMissingUserCatalog = false;
             // Only a file that exists is passed. Remember that, so creating the
             // file later (or clearing the setting) does not reuse a server that
@@ -808,6 +975,7 @@ namespace Tryll.Client.Internal
                     && string.Equals(s_launchedStorageRoot ?? "", wantedStorageRoot ?? "", StringComparison.Ordinal)
                     && string.Equals(s_launchedProjectName ?? "", wantedProjectName ?? "", StringComparison.Ordinal)
                     && string.Equals(s_launchedUserModelsCatalog ?? "", wantedUserCatalog ?? "", StringComparison.Ordinal)
+                    && string.Equals(s_launchedLingotion ?? "", wantedLingotion, StringComparison.Ordinal)
                     && string.Equals(s_launchedMode ?? "", ResolveLaunchMode(), StringComparison.Ordinal);
 #if UNITY_EDITOR
                 if (!sameLaunch)
@@ -856,6 +1024,10 @@ namespace Tryll.Client.Internal
                 }
                 return false;
             }
+            // macOS: a copied or unzipped server can lose its exec bit. Inside a signed
+            // player bundle it is already set at build time and chmod is not attempted.
+            if (TryllPlatform.IsMacOS && !TryllPlatform.IsInsidePlayerAppBundle(exe))
+                TryllPlatform.MakeExecutable(exe);
 
             bool knownPortHasStranger = false;
 
@@ -888,7 +1060,10 @@ namespace Tryll.Client.Internal
                     string rememberedMode = RememberedMode(knownPort);
                     bool modeMatches = string.Equals(
                         rememberedMode ?? "", ResolveLaunchMode(), StringComparison.Ordinal);
-                    if (backendMatches && saveMatches && storageMatches && projectMatches && catalogMatches && modeMatches)
+                    bool lingotionMatches = string.Equals(
+                        RememberedLingotion(knownPort) ?? "", wantedLingotion, StringComparison.Ordinal);
+                    if (backendMatches && saveMatches && storageMatches && projectMatches && catalogMatches
+                        && modeMatches && lingotionMatches)
                     {
                         TryllLog.Info($"TryllServerProcess: port {knownPort} already in use by a verified " +
                                       "Tryll server — reusing.");
@@ -898,6 +1073,7 @@ namespace Tryll.Client.Internal
                         s_launchedStorageRoot = wantedStorageRoot;
                         s_launchedProjectName = wantedProjectName;
                         s_launchedUserModelsCatalog = wantedUserCatalog;
+                        s_launchedLingotion = wantedLingotion;
                         s_launchedMode = ResolveLaunchMode();
                         // A domain reload cleared the handle of a server this editor spawned.
                         // Take it back, so Withdraw and Kill can still stop it.
@@ -1014,6 +1190,19 @@ namespace Tryll.Client.Internal
                         RedirectStandardError  = true,
                         CreateNoWindow         = true,
                     };
+                    // macOS: the server logs UTF-8, but a game started from Finder has no
+                    // LANG, so Mono would read the pipes as ASCII and turn every non-ASCII
+                    // byte of a log line into '?'. Windows keeps its default.
+                    if (TryllPlatform.IsMacOS)
+                    {
+                        psi.StandardOutputEncoding = System.Text.Encoding.UTF8;
+                        psi.StandardErrorEncoding  = System.Text.Encoding.UTF8;
+                    }
+                    // The licence key only ever reaches an editor server; never let an
+                    // inherited value leak into a player's server either.
+                    psi.EnvironmentVariables.Remove(LingotionLicenceKeyEnvVar);
+                    if (!string.IsNullOrEmpty(lingotionKey))
+                        psi.EnvironmentVariables[LingotionLicenceKeyEnvVar] = lingotionKey;
                     proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
                     proc.OutputDataReceived += (_, a) =>
                     {
@@ -1060,6 +1249,7 @@ namespace Tryll.Client.Internal
                     s_launchedStorageRoot = wantedStorageRoot;
                     s_launchedProjectName = wantedProjectName;
                     s_launchedUserModelsCatalog = wantedUserCatalog;
+                    s_launchedLingotion = wantedLingotion;
                     s_launchedMode = ResolveLaunchMode();
 #if UNITY_EDITOR
                     RememberLlamaCppBackend(listenPort, wantedBackend);
@@ -1068,6 +1258,7 @@ namespace Tryll.Client.Internal
                     RememberProjectName(listenPort, wantedProjectName);
                     RememberUserModelsCatalog(listenPort, wantedUserCatalog);
                     RememberMode(listenPort, s_launchedMode);
+                    RememberLingotion(listenPort, wantedLingotion);
 #endif
                     TryllLog.Info($"TryllServerProcess: server ready on port {listenPort} (PID {proc.Id}).");
                     return true;
@@ -1104,6 +1295,7 @@ namespace Tryll.Client.Internal
                     s_launchedStorageRoot = wantedStorageRoot;
                     s_launchedProjectName = wantedProjectName;
                     s_launchedUserModelsCatalog = wantedUserCatalog;
+                    s_launchedLingotion = wantedLingotion;
                     s_launchedMode = ResolveLaunchMode();
 #if UNITY_EDITOR
                     RememberLlamaCppBackend(listenPort, wantedBackend);
@@ -1112,6 +1304,7 @@ namespace Tryll.Client.Internal
                     RememberProjectName(listenPort, wantedProjectName);
                     RememberUserModelsCatalog(listenPort, wantedUserCatalog);
                     RememberMode(listenPort, s_launchedMode);
+                    RememberLingotion(listenPort, wantedLingotion);
 #endif
                     TryllLog.Warning($"TryllServerProcess: server not yet accepting on port {listenPort} " +
                                      $"after {readinessTimeout:0.#}s; proceeding — the client will keep " +
@@ -1190,7 +1383,13 @@ namespace Tryll.Client.Internal
         {
             long startTicks;
             try { startTicks = proc.StartTime.ToUniversalTime().Ticks; }
-            catch (Exception) { ForgetSpawned(); return; }
+            catch (Exception)
+            {
+                if (!TryllPlatform.IsMacOS) { ForgetSpawned(); return; }
+                // Mono on macOS may not read the start time; 0 = unknown, and
+                // SpawnedProcessMismatch then requires a matching name instead.
+                startTicks = 0;
+            }
             RememberSpawned(proc.Id, startTicks, port, exe);
         }
 
@@ -1268,19 +1467,28 @@ namespace Tryll.Client.Internal
         /// </summary>
         private static string SpawnedProcessMismatch(Process proc, long startUtcTicks, string exe)
         {
-            if (string.IsNullOrEmpty(exe) || startUtcTicks <= 0)
+            // macOS tolerates an unknown or unreadable start time (Mono); the name must
+            // then be readable and match. Windows keeps the strict start-time rule.
+            bool mac = TryllPlatform.IsMacOS;
+            if (string.IsNullOrEmpty(exe) || (startUtcTicks <= 0 && !mac))
                 return "no start time or exe was remembered";
+            bool startVerified = false;
             try
             {
                 if (proc.HasExited)
                     return "it has exited";
-                long ticks = proc.StartTime.ToUniversalTime().Ticks;
-                if (Math.Abs(ticks - startUtcTicks) > SpawnedStartToleranceTicks)
-                    return "it started at another time";
+                if (startUtcTicks > 0)
+                {
+                    long ticks = proc.StartTime.ToUniversalTime().Ticks;
+                    if (Math.Abs(ticks - startUtcTicks) > SpawnedStartToleranceTicks)
+                        return "it started at another time";
+                    startVerified = true;
+                }
             }
             catch (Exception ex)
             {
-                return ex.Message;
+                if (!mac)
+                    return ex.Message;
             }
 
             string name = null;
@@ -1290,8 +1498,16 @@ namespace Tryll.Client.Internal
             {
                 if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     name = name.Substring(0, name.Length - 4);
-                if (!string.Equals(name, Path.GetFileNameWithoutExtension(exe), StringComparison.OrdinalIgnoreCase))
+                string expected = Path.GetFileNameWithoutExtension(exe);
+                // macOS truncates process names to 15 characters (MAXCOMLEN).
+                bool truncatedMatch = mac && name.Length >= 15
+                    && expected.StartsWith(name, StringComparison.OrdinalIgnoreCase);
+                if (!truncatedMatch && !string.Equals(name, expected, StringComparison.OrdinalIgnoreCase))
                     return $"its name is '{name}'";
+            }
+            else if (!startVerified)
+            {
+                return "neither its start time nor its name is readable";
             }
 
             string image = null;
@@ -1343,13 +1559,18 @@ namespace Tryll.Client.Internal
         /// Directory containing <c>tryll_server.exe</c> and its <c>data/</c> payload.
         /// Editor: see <see cref="EditorServerDir"/> (bundled <c>.Server/&lt;variant&gt;</c>,
         /// else the per-user install). Build: <c>Server/</c> next to the player exe (the
-        /// post-processor flattens the chosen payload into it).
+        /// post-processor flattens the chosen payload into it); macOS players use
+        /// <c>&lt;App&gt;.app/Contents/Resources/Tryll/Server</c>.
         /// </summary>
         public static string ResolveServerDir(TryllRuntimeSettings settings)
         {
 #if UNITY_EDITOR
             return EditorServerDir(settings);
 #else
+            // macOS player: dataPath is <App>.app/Contents; the server sits in Resources/Tryll/Server.
+            if (TryllPlatform.IsMacOS)
+                return Path.GetFullPath(Path.Combine(Application.dataPath,
+                    MacBundleServerDir[0], MacBundleServerDir[1], MacBundleServerDir[2]));
             // Standalone build: payload copied next to the player exe by the build post-processor.
             return Path.GetFullPath(Path.Combine(Application.dataPath, "..", BuildServerDir));
 #endif
@@ -1359,7 +1580,7 @@ namespace Tryll.Client.Internal
         public static int  Pid       => -1;
         public static int  ActualPort => 0;
         public static bool TryLaunch(TryllRuntimeSettings settings, out string error)
-        { error = "TryllServerProcess: only supported on Windows"; return false; }
+        { error = "TryllServerProcess: only supported on Windows and macOS"; return false; }
         public static void ReleaseHandle() { }
         public static void Kill() { }
         public static string ResolveExePath(TryllRuntimeSettings settings) => null;

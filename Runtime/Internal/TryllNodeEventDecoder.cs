@@ -69,6 +69,27 @@ namespace Tryll.Client.Internal
                 ulong.TryParse(Value(kvPairs, "record_index"), out recordIndex);
                 float distance = 0f;
                 ParseFloat(Value(kvPairs, "distance"), out distance);
+                var notFoundReason = Value(kvPairs, "not_found_reason");
+                var status = Value(kvPairs, "status");
+                if (string.IsNullOrEmpty(status))
+                {
+                    if (string.IsNullOrEmpty(notFoundReason))
+                        status = "found";
+                    else if (notFoundReason == "below_margin")
+                        status = "unsure";
+                    else
+                        status = "not_found";
+                }
+                var runnerUpDistanceText = Value(kvPairs, "runner_up_distance");
+                var marginText = Value(kvPairs, "margin");
+                float runnerUpDistance = 0f;
+                float margin = 0f;
+                var hasRunnerUp = !string.IsNullOrEmpty(runnerUpDistanceText);
+                var hasMargin = !string.IsNullOrEmpty(marginText);
+                if (hasRunnerUp)
+                    ParseFloat(runnerUpDistanceText, out runnerUpDistance);
+                if (hasMargin)
+                    ParseFloat(marginText, out margin);
                 decoded.Intent = new TryllIntentClassification
                 {
                     NodeName = nodeName,
@@ -76,8 +97,27 @@ namespace Tryll.Client.Internal
                     RecordId = Value(kvPairs, "record_id"),
                     RecordIndex = recordIndex,
                     Distance = distance,
-                    NotFoundReason = Value(kvPairs, "not_found_reason"),
+                    NotFoundReason = notFoundReason,
+                    Status = status,
+                    RunnerUpIntent = Value(kvPairs, "runner_up_intent"),
+                    HasRunnerUp = hasRunnerUp,
+                    RunnerUpDistance = runnerUpDistance,
+                    HasMargin = hasMargin,
+                    Margin = margin,
+                    PolicyClass = Value(kvPairs, "policy_class"),
                 };
+                var probabilityText = Value(kvPairs, "probability");
+                var runnerUpProbabilityText = Value(kvPairs, "runner_up_probability");
+                if (!string.IsNullOrEmpty(probabilityText))
+                {
+                    ParseFloat(probabilityText, out decoded.Intent.Probability);
+                    decoded.Intent.HasProbability = true;
+                }
+                if (!string.IsNullOrEmpty(runnerUpProbabilityText))
+                {
+                    ParseFloat(runnerUpProbabilityText, out decoded.Intent.RunnerUpProbability);
+                    decoded.Intent.HasRunnerUpProbability = true;
+                }
             }
             else if (eventType == "intent_llm_classified")
             {

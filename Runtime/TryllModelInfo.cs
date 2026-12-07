@@ -57,6 +57,14 @@ namespace Tryll.Client
         public string Verification;
     }
 
+    /// <summary>One emotion a TTS model accepts (Lingotion). Guide describes it for the author.</summary>
+    [Serializable]
+    public struct TryllTtsEmotion
+    {
+        public string Name;
+        public string Guide;
+    }
+
     /// <summary>Structured TTS capabilities advertised by the catalog.</summary>
     [Serializable]
     public struct TryllTtsCapabilities
@@ -72,6 +80,10 @@ namespace Tryll.Client
         public int                     NumSpeakers;
         public TryllTtsVoicePreset[]   VoicePresets;
         public TryllTtsInlineTag[]     InlineTags;
+        /// <summary>Accepts the voice profile's Loudness and a mode's Loudness Scale (Lingotion).</summary>
+        public bool                    Loudness;
+        /// <summary>Emotions a delivery mode may name; empty = no emotion control.</summary>
+        public TryllTtsEmotion[]       Emotions;
     }
 
     /// <summary>Recommended sampling parameters, mirroring the server's default_sampling.</summary>
@@ -162,5 +174,50 @@ namespace Tryll.Client
 
         /// <summary>Catalog TTS capabilities; valid only when HasTtsCapabilities.</summary>
         public TryllTtsCapabilities TtsCapabilities;
+
+        /// <summary>
+        /// In-process provider that registered the model: "lingotion" for a voice
+        /// imported from a .lingotion pack, empty for catalog models. A provider
+        /// model is not downloadable; it is registered in the model manifest like
+        /// any model. Delete it with RequestDeleteModel.
+        /// </summary>
+        public string Provider;
+
+        /// <summary>
+        /// Provider models: bytes of every file the model needs, shared files
+        /// included. <see cref="SizeBytes"/> then counts only the files no other
+        /// model uses. 0 for catalog models.
+        /// </summary>
+        public long FootprintBytes;
+
+        /// <summary>True for a Lingotion voice (Provider == "lingotion").</summary>
+        public bool IsLingotionVoice => Provider == "lingotion";
+    }
+
+    /// <summary>Result of the server's Lingotion licence check. Mirrors messages.fbs.</summary>
+    public enum TryllLingotionLicenceStatus : byte
+    {
+        /// <summary>No key set, or the check does not run (Client Prod).</summary>
+        NotSet  = 0,
+        Pending = 1,
+        Valid   = 2,
+        /// <summary>Lingotion's portal rejected the key.</summary>
+        Invalid = 3,
+        /// <summary>No answer from the portal. Never blocks anything.</summary>
+        Unknown = 4,
+    }
+
+    /// <summary>Whether Lingotion voices are available on the server, and the licence status.</summary>
+    public struct TryllLingotionStatus
+    {
+        /// <summary>The project set a Lingotion folder.</summary>
+        public bool   Enabled;
+        /// <summary>Enabled, built in and loaded: importing is possible.</summary>
+        public bool   Available;
+        public string UnavailableReason;
+        /// <summary>Absolute Lingotion folder on the server's machine.</summary>
+        public string Folder;
+        public TryllLingotionLicenceStatus Licence;
+        public int    VoiceCount;
     }
 }

@@ -48,6 +48,7 @@ namespace Tryll.Client.Editor
         public const string KindInvalidRegex = "invalid_regex";
         public const string KindIntentIs = "intent_is";
         public const string KindIntentNotFound = "intent_not_found";
+        public const string KindIntentUnsure = "intent_unsure";
         public const string KindIntentUnavailable = "intent_unavailable";
         public const string KindAttributeIs = "attribute_is";
         public const string KindAttributeScore = "attribute_score";
@@ -139,6 +140,14 @@ namespace Tryll.Client.Editor
                     : node + ": intent not found";
                 return string.IsNullOrEmpty(actual) ? baseLabel : baseLabel + " (" + actual + ")";
             }
+            if (kind == KindIntentUnsure)
+            {
+                string node = arg ?? "";
+                string baseLabel = string.IsNullOrEmpty(node)
+                    ? "intent is unsure"
+                    : node + ": intent is unsure";
+                return string.IsNullOrEmpty(actual) ? baseLabel : baseLabel + " (" + actual + ")";
+            }
             if (kind == KindIntentUnavailable)
                 return string.IsNullOrEmpty(actual) ? "intent unavailable" : "intent unavailable (" + actual + ")";
             if (kind == KindAttributeIs)
@@ -186,6 +195,7 @@ namespace Tryll.Client.Editor
                 case TryllWordCountCheck c: return (KindWordCount, WordCountArg(c.Min, c.Max));
                 case TryllIntentIsCheck c: return (KindIntentIs, IntentArg(c.Node, c.Intent));
                 case TryllIntentNotFoundCheck c: return (KindIntentNotFound, c.Node ?? "");
+                case TryllIntentUnsureCheck c: return (KindIntentUnsure, c.Node ?? "");
                 case TryllAttributeEqualsCheck c: return (KindAttributeIs, AttributeArg(c.Node, c.Name, c.Value));
                 case TryllAttributeInRangeCheck c: return (KindAttributeScore, AttributeScoreArg(c.Node, c.Name, c.Min, c.Max));
                 case TryllCallsToolCheck c: return (KindToolCall, c.ToolName ?? "");
@@ -377,6 +387,8 @@ namespace Tryll.Client.Editor
                     return EvaluateIntent(check, kind, arg, ctx, c.Node, c.Intent, expectNotFound: false);
                 case TryllIntentNotFoundCheck c:
                     return EvaluateIntent(check, kind, arg, ctx, c.Node, null, expectNotFound: true);
+                case TryllIntentUnsureCheck c:
+                    return EvaluateUnsure(check, kind, arg, ctx, c.Node);
                 case TryllAttributeEqualsCheck c:
                     return EvaluateAttribute(check, kind, arg, ctx, c.Node, c.Name, value =>
                         string.Equals(value, c.Value ?? "", StringComparison.Ordinal));
@@ -516,6 +528,29 @@ namespace Tryll.Client.Editor
                     return Result(check, kind, arg, true);
             }
             return Result(check, kind, arg, false, IntentIsActual(last, intent));
+        }
+
+        /// <summary>
+        /// Passes when any addressed classifier took the unsure exit. A found label
+        /// and a not_found miss, including a logprob near-tie, both fail.
+        /// </summary>
+        static TryllLabCheckOutcome EvaluateUnsure(
+            TryllDialogCheck check, string kind, string arg, TurnContext ctx, string node)
+        {
+            if (!ctx.HasDiagnostics)
+                return Result(check, KindIntentUnavailable, arg, false, AbsenceActual(ctx.Absence));
+
+            if (!TryAddress(ctx.DebugInfo, node, out var addressed, out var unavail))
+                return Result(check, KindIntentUnavailable, arg, false, unavail);
+
+            TryllIntentExecution last = null;
+            foreach (var e in addressed)
+            {
+                last = e;
+                if (e.ExitRoute == "unsure" || e.Status == "unsure")
+                    return Result(check, kind, arg, true);
+            }
+            return Result(check, kind, arg, false, IntentIsActual(last, null));
         }
 
         /// <summary>A check's outcome. A failing check with an author Note keeps the Note

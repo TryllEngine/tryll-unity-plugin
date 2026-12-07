@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllCannedResponseParams {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -27,7 +27,7 @@ namespace Tryll.Client
         public override TryllNodeType NodeType => TryllNodeType.CannedResponse;
 
         /// <summary>Reference page of this node type, opened by the editor's help button.</summary>
-        public override string DocsUrl => "https://docs.tryllengine.com/v0.10/reference/nodes/canned-response.html";
+        public override string DocsUrl => "https://docs.tryllengine.com/v0.11/reference/nodes/canned-response.html";
 
         [TryllGroup("Storage", First = true)]
         [Tooltip("File of responses, one per line. Used instead of Lines. Both empty = the server's default responses.")]
@@ -69,6 +69,8 @@ namespace Tryll.Client
 
         public override (byte paramsType, int paramsOffset) Pack(FlatBufferBuilder fbb)
         {
+            // Code written against the old field (params.InlineStrings = ...) still sends its text.
+            AdoptLegacyInlineStrings();
             // Pack sub-tables and strings first (bottom-up).
             var string_storageOff = fbb.CreateString(StringStorage ?? "");
             var output_nameOff = fbb.CreateString(OutputName ?? "");
@@ -109,13 +111,15 @@ namespace Tryll.Client
             return c;
         }
 
-        // Older assets stored this list as a string array under this name.
-        // OnAfterDeserialize copies it into Lines when that list is
-        // empty. OnBeforeSerialize drops it once Lines has the text,
-        // so the next save does not keep both.
+        // Older assets, and code written before Lines existed, hold this list
+        // as a string array under this name. It is copied into Lines when that
+        // list is empty: after an asset loads, and before the params are sent, so
+        // text assigned here from code is not dropped. OnBeforeSerialize drops it
+        // once Lines has the text, so the next save does not keep both.
+        // New code sets Lines.
         [HideInInspector] public string[] InlineStrings;
 
-        void ISerializationCallbackReceiver.OnAfterDeserialize()
+        private void AdoptLegacyInlineStrings()
         {
             if (Lines != null && Lines.Length > 0)
                 return;
@@ -125,6 +129,8 @@ namespace Tryll.Client
             for (int i = 0; i < InlineStrings.Length; i++)
                 Lines[i] = new TryllLocalizableText { Text = InlineStrings[i] ?? "" };
         }
+
+        void ISerializationCallbackReceiver.OnAfterDeserialize() => AdoptLegacyInlineStrings();
 
         void ISerializationCallbackReceiver.OnBeforeSerialize()
         {

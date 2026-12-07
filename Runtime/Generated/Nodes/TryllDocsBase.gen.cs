@@ -15,6 +15,6 @@ namespace Tryll.Client
     /// </summary>
     internal static class TryllDocsBase
     {
-        public const string Url = "https://docs.tryllengine.com/v0.10/";
+        public const string Url = "https://docs.tryllengine.com/v0.11/";
     }
 }

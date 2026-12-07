@@ -21,8 +21,9 @@ namespace Tryll.Client.Editor
     ///
     /// Speaker Id is a preset dropdown for models with named presets (Orpheus, Maya1),
     /// a 0..N-1 slider for multi-speaker models (Supertonic 3), and hidden for
-    /// single-speaker models. Delivery modes are a reorderable list whose rows show the
-    /// same capability filtering. Validation findings from
+    /// single-speaker models. Lang is a dropdown of the languages the model declares (from the
+    /// model manifest), and a mode's Emotion a dropdown of the voice's emotions (Lingotion).
+    /// Delivery modes are a reorderable list whose rows show the same capability filtering. Validation findings from
     /// <see cref="TryllWorkflowValidator.ValidateVoiceProfile(TryllVoiceProfile)"/> are
     /// drawn at the bottom.
     /// </summary>
@@ -36,6 +37,8 @@ namespace Tryll.Client.Editor
         private SerializedProperty _referenceVoice;
         private SerializedProperty _voiceDescription;
         private SerializedProperty _speed;
+        private SerializedProperty _loudness;
+        private SerializedProperty _sentenceGap;
         private SerializedProperty _lang;
         private SerializedProperty _expressiveness;
         private SerializedProperty _prepare;
@@ -56,6 +59,8 @@ namespace Tryll.Client.Editor
             _referenceVoice   = _data.FindPropertyRelative("ReferenceVoice");
             _voiceDescription = _data.FindPropertyRelative("VoiceDescription");
             _speed            = _data.FindPropertyRelative("Speed");
+            _loudness         = _data.FindPropertyRelative("Loudness");
+            _sentenceGap      = _data.FindPropertyRelative("SentenceGapMs");
             _lang             = _data.FindPropertyRelative("Lang");
             _expressiveness   = _data.FindPropertyRelative("Expressiveness");
             _prepare          = _data.FindPropertyRelative("Prepare");
@@ -81,6 +86,9 @@ namespace Tryll.Client.Editor
                     e.FindPropertyRelative("Instruction").stringValue = string.Empty;
                     e.FindPropertyRelative("Expressiveness").floatValue = -1f;
                     e.FindPropertyRelative("SpeedScale").floatValue = 1f;
+                    e.FindPropertyRelative("Emotion").stringValue = string.Empty;
+                    e.FindPropertyRelative("LoudnessScale").floatValue = 1f;
+                    e.FindPropertyRelative("SentenceGapMs").floatValue = -1f;
                 },
             };
         }
@@ -112,8 +120,10 @@ namespace Tryll.Client.Editor
                 EditorGUILayout.PropertyField(_voiceDescription);
             if (Show(c => c.Speed, _speed, p => Mathf.Approximately(p.floatValue, 1f)))
                 EditorGUILayout.PropertyField(_speed);
+            if (Show(c => c.Loudness, _loudness, p => Mathf.Approximately(p.floatValue, 1f)))
+                EditorGUILayout.PropertyField(_loudness);
             if (Show(c => c.LanguagePerCall, _lang, IsEmptyString))
-                EditorGUILayout.PropertyField(_lang);
+                DrawLang();
             // Profile expressiveness is ignored (not rejected) by other families, so it is
             // hidden for them regardless of value.
             if (!_caps.HasValue || _caps.Value.Expressiveness)
@@ -121,6 +131,7 @@ namespace Tryll.Client.Editor
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Speech", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(_sentenceGap, new GUIContent("Sentence Gap (ms)", _sentenceGap.tooltip));
             EditorGUILayout.PropertyField(_emitVisemes);
             EditorGUILayout.PropertyField(_prepare);
 
@@ -179,6 +190,45 @@ namespace Tryll.Client.Editor
                 EditorGUILayout.PropertyField(_speakerId);
         }
 
+        /// <summary>
+        /// Lang as a dropdown of the languages the model declares (cached in the model
+        /// manifest when the model is registered), plus "follow the project language". A value
+        /// the model does not declare (or a regional tag such as en-GB) stays visible as its own
+        /// entry. Falls back to a text field when the model's languages are unknown.
+        /// </summary>
+        private void DrawLang()
+        {
+            var label = new GUIContent("Lang", _lang.tooltip);
+            string[] declared = null;
+            if (!_lang.hasMultipleDifferentValues && !_model.hasMultipleDifferentValues
+                && !string.IsNullOrEmpty(_model.stringValue))
+                declared = TryllModelManifest.FindProjectManifest()?.LanguagesOf(_model.stringValue);
+            if (declared == null || declared.Length == 0)
+            {
+                EditorGUILayout.PropertyField(_lang, label);
+                return;
+            }
+            var values = new List<string> { string.Empty };
+            var labels = new List<GUIContent> { new GUIContent("Project language (session locale)") };
+            foreach (var code in declared)
+            {
+                if (string.IsNullOrEmpty(code) || values.Contains(code)) continue;
+                values.Add(code);
+                labels.Add(new GUIContent($"{TryllLanguages.DisplayName(code)} ({code})"));
+            }
+            string current = _lang.stringValue ?? string.Empty;
+            if (!values.Contains(current))
+            {
+                values.Add(current);
+                bool spoken = System.Array.IndexOf(declared, TryllLanguages.LanguageOf(current)) >= 0;
+                labels.Add(new GUIContent(spoken ? current : $"{current} (not a language of this model)"));
+            }
+            int sel = values.IndexOf(current);
+            int next = EditorGUILayout.Popup(label, sel, labels.ToArray());
+            if (next != sel)
+                _lang.stringValue = values[next];
+        }
+
         private bool Show(System.Func<TryllTtsCapabilities, bool> supported, SerializedProperty p,
                           System.Func<SerializedProperty, bool> isDefault)
         {
@@ -201,6 +251,43 @@ namespace Tryll.Client.Editor
             if (Show(c => c.Expressiveness, expr, p => p.floatValue < 0f)) yield return expr;
             var scale = e.FindPropertyRelative("SpeedScale");
             if (Show(c => c.Speed, scale, p => Mathf.Approximately(p.floatValue, 1f))) yield return scale;
+            var emotion = e.FindPropertyRelative("Emotion");
+            if (Show(c => c.Emotions != null && c.Emotions.Length > 0, emotion, IsEmptyString)) yield return emotion;
+            var loud = e.FindPropertyRelative("LoudnessScale");
+            if (Show(c => c.Loudness, loud, p => Mathf.Approximately(p.floatValue, 1f))) yield return loud;
+            // Every model: the server pads between sentences whatever the engine.
+            yield return e.FindPropertyRelative("SentenceGapMs");
+        }
+
+        /// <summary>A mode's Emotion as a dropdown of the voice's emotions; the guide is the tooltip.</summary>
+        private void DrawEmotion(Rect r, SerializedProperty p)
+        {
+            var emotions = _caps.HasValue ? _caps.Value.Emotions : null;
+            if (emotions == null || emotions.Length == 0 || p.hasMultipleDifferentValues)
+            {
+                EditorGUI.PropertyField(r, p, true);
+                return;
+            }
+            var values = new List<string> { string.Empty };
+            var labels = new List<GUIContent> { new GUIContent("(neutral)") };
+            foreach (var e in emotions)
+            {
+                if (string.IsNullOrEmpty(e.Name) || values.Contains(e.Name)) continue;
+                values.Add(e.Name);
+                labels.Add(new GUIContent(e.Name, e.Guide ?? string.Empty));
+            }
+            string current = p.stringValue ?? string.Empty;
+            if (!values.Contains(current))
+            {
+                values.Add(current);
+                labels.Add(new GUIContent($"{current} (not an emotion of this voice)"));
+            }
+            int sel = values.IndexOf(current);
+            string guide = sel > 0 ? labels[sel].tooltip : string.Empty;
+            var label = new GUIContent("Emotion", string.IsNullOrEmpty(guide) ? p.tooltip : guide);
+            int next = EditorGUI.Popup(r, label, sel, labels.ToArray());
+            if (next != sel)
+                p.stringValue = values[next];
         }
 
         private float ModeHeight(int index)
@@ -220,7 +307,9 @@ namespace Tryll.Client.Editor
             foreach (var p in VisibleModeFields(e))
             {
                 float h = EditorGUI.GetPropertyHeight(p, true);
-                EditorGUI.PropertyField(new Rect(rect.x, y, rect.width, h), p, true);
+                var r = new Rect(rect.x, y, rect.width, h);
+                if (p.name == "Emotion") DrawEmotion(r, p);
+                else EditorGUI.PropertyField(r, p, true);
                 y += h + RowGap;
             }
         }

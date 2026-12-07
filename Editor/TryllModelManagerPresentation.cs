@@ -130,6 +130,22 @@ namespace Tryll.Client.Editor
         public static string AudienceOrUnset(string audience) =>
             string.IsNullOrEmpty(audience) ? "(unset)" : audience;
 
+        /// <summary>
+        /// Memory line of a Lingotion voice. It runs on the CPU only, so it lives in RAM; the
+        /// estimate is the server's ONNX TTS band (the files it needs × 1.0–1.5), the same
+        /// figure the Memory window shows once the voice is loaded.
+        /// </summary>
+        public static string LingotionMemoryText(long footprintBytes)
+        {
+            const string where = "Runs on the CPU, so it is held in RAM; there is no GPU placement to choose.";
+            if (footprintBytes <= 0)
+                return where;
+            long high = (long)(footprintBytes * 1.5);
+            return $"{where} About {FmtDecimalBytes(footprintBytes)}–{FmtDecimalBytes(high)} " +
+                   "when loaded (an estimate from its files; Lingotion reads them when the voice " +
+                   "first speaks). Voices of one language loaded together share their language files.";
+        }
+
         public static string FormatSampling(in TryllSamplingParams s)
         {
             var parts = new List<string> { $"T={s.Temperature:0.##}" };
@@ -165,7 +181,10 @@ namespace Tryll.Client.Editor
                 Name = model.Name ?? "",
                 Type = MapModelType(model.ModelType),
                 Status = model.Status,
-                Engine = model.Engine ?? "",
+                // A Lingotion voice shows and filters as "lingotion": it runs on ONNX Runtime
+                // inside libthespeon, but no onnx-runtime setting applies to it. The manifest
+                // keeps the real engine (ParseEngine(Info.Engine)).
+                Engine = model.IsLingotionVoice ? "lingotion" : (model.Engine ?? ""),
                 Audience = AudienceOrUnset(model.Audience),
                 ToolFormat = model.ToolCallFormat ?? "",
                 ToolSupport = model.ToolCallSupport ?? "",

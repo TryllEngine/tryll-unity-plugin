@@ -6,12 +6,12 @@
 // Source of truth: tryll/schema/*.fbs  +  tools/codegen/  +  tools/codegen/templates/csharp_codegen_fingerprint.cs.j2
 // See: docs/dev/codegen.md
 
-namespace Tryll.Generated.V_b5fd85e0d11e {
+namespace Tryll.Generated.V_5dafbcb50908 {
     internal static class Fingerprint {}
 }
 
 namespace Tryll.Generated {
     internal static class CodegenFingerprintInfo {
-        internal const string Value = "b5fd85e0d11e";
+        internal const string Value = "5dafbcb50908";
     }
 }

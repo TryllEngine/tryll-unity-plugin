@@ -91,6 +91,14 @@ public struct ModelInfo : IFlatbufferObject
   public Tryll.ModelDependency? Dependencies(int j) { int o = __p.__offset(32); return o != 0 ? (Tryll.ModelDependency?)(new Tryll.ModelDependency()).__assign(__p.__indirect(__p.__vector(o) + j * 4), __p.bb) : null; }
   public int DependenciesLength { get { int o = __p.__offset(32); return o != 0 ? __p.__vector_len(o) : 0; } }
   public Tryll.TtsCapabilitiesInfo? TtsCapabilities { get { int o = __p.__offset(34); return o != 0 ? (Tryll.TtsCapabilitiesInfo?)(new Tryll.TtsCapabilitiesInfo()).__assign(__p.__indirect(o + __p.bb_pos), __p.bb) : null; } }
+  public string Provider { get { int o = __p.__offset(36); return o != 0 ? __p.__string(o + __p.bb_pos) : null; } }
+#if ENABLE_SPAN_T
+  public Span<byte> GetProviderBytes() { return __p.__vector_as_span<byte>(36, 1); }
+#else
+  public ArraySegment<byte>? GetProviderBytes() { return __p.__vector_as_arraysegment(36); }
+#endif
+  public byte[] GetProviderArray() { return __p.__vector_as_array<byte>(36); }
+  public ulong FootprintBytes { get { int o = __p.__offset(38); return o != 0 ? __p.bb.GetUlong(o + __p.bb_pos) : (ulong)0; } }
 
   public static Offset<Tryll.ModelInfo> CreateModelInfo(FlatBufferBuilder builder,
       StringOffset nameOffset = default(StringOffset),
@@ -108,9 +116,13 @@ public struct ModelInfo : IFlatbufferObject
       StringOffset tool_call_supportOffset = default(StringOffset),
       VectorOffset languagesOffset = default(VectorOffset),
       VectorOffset dependenciesOffset = default(VectorOffset),
-      Offset<Tryll.TtsCapabilitiesInfo> tts_capabilitiesOffset = default(Offset<Tryll.TtsCapabilitiesInfo>)) {
-    builder.StartTable(16);
+      Offset<Tryll.TtsCapabilitiesInfo> tts_capabilitiesOffset = default(Offset<Tryll.TtsCapabilitiesInfo>),
+      StringOffset providerOffset = default(StringOffset),
+      ulong footprint_bytes = 0) {
+    builder.StartTable(18);
+    ModelInfo.AddFootprintBytes(builder, footprint_bytes);
     ModelInfo.AddSizeBytes(builder, size_bytes);
+    ModelInfo.AddProvider(builder, providerOffset);
     ModelInfo.AddTtsCapabilities(builder, tts_capabilitiesOffset);
     ModelInfo.AddDependencies(builder, dependenciesOffset);
     ModelInfo.AddLanguages(builder, languagesOffset);
@@ -129,7 +141,7 @@ public struct ModelInfo : IFlatbufferObject
     return ModelInfo.EndModelInfo(builder);
   }
 
-  public static void StartModelInfo(FlatBufferBuilder builder) { builder.StartTable(16); }
+  public static void StartModelInfo(FlatBufferBuilder builder) { builder.StartTable(18); }
   public static void AddName(FlatBufferBuilder builder, StringOffset nameOffset) { builder.AddOffset(0, nameOffset.Value, 0); }
   public static void AddStatus(FlatBufferBuilder builder, Tryll.ModelStatus status) { builder.AddByte(1, (byte)status, 0); }
   public static void AddHuggingfaceRepo(FlatBufferBuilder builder, StringOffset huggingfaceRepoOffset) { builder.AddOffset(2, huggingfaceRepoOffset.Value, 0); }
@@ -161,6 +173,8 @@ public struct ModelInfo : IFlatbufferObject
   public static VectorOffset CreateDependenciesVectorBlock(FlatBufferBuilder builder, IntPtr dataPtr, int sizeInBytes) { builder.StartVector(1, sizeInBytes, 1); builder.Add<Offset<Tryll.ModelDependency>>(dataPtr, sizeInBytes); return builder.EndVector(); }
   public static void StartDependenciesVector(FlatBufferBuilder builder, int numElems) { builder.StartVector(4, numElems, 4); }
   public static void AddTtsCapabilities(FlatBufferBuilder builder, Offset<Tryll.TtsCapabilitiesInfo> ttsCapabilitiesOffset) { builder.AddOffset(15, ttsCapabilitiesOffset.Value, 0); }
+  public static void AddProvider(FlatBufferBuilder builder, StringOffset providerOffset) { builder.AddOffset(16, providerOffset.Value, 0); }
+  public static void AddFootprintBytes(FlatBufferBuilder builder, ulong footprintBytes) { builder.AddUlong(17, footprintBytes, 0); }
   public static Offset<Tryll.ModelInfo> EndModelInfo(FlatBufferBuilder builder) {
     int o = builder.EndTable();
     return new Offset<Tryll.ModelInfo>(o);
@@ -190,6 +204,8 @@ public struct ModelInfo : IFlatbufferObject
     _o.Dependencies = new List<Tryll.ModelDependencyT>();
     for (var _j = 0; _j < this.DependenciesLength; ++_j) {_o.Dependencies.Add(this.Dependencies(_j).HasValue ? this.Dependencies(_j).Value.UnPack() : null);}
     _o.TtsCapabilities = this.TtsCapabilities.HasValue ? this.TtsCapabilities.Value.UnPack() : null;
+    _o.Provider = this.Provider;
+    _o.FootprintBytes = this.FootprintBytes;
   }
   public static Offset<Tryll.ModelInfo> Pack(FlatBufferBuilder builder, ModelInfoT _o) {
     if (_o == null) return default(Offset<Tryll.ModelInfo>);
@@ -221,6 +237,7 @@ public struct ModelInfo : IFlatbufferObject
       _dependencies = CreateDependenciesVector(builder, __dependencies);
     }
     var _tts_capabilities = _o.TtsCapabilities == null ? default(Offset<Tryll.TtsCapabilitiesInfo>) : Tryll.TtsCapabilitiesInfo.Pack(builder, _o.TtsCapabilities);
+    var _provider = _o.Provider == null ? default(StringOffset) : builder.CreateString(_o.Provider);
     return CreateModelInfo(
       builder,
       _name,
@@ -238,7 +255,9 @@ public struct ModelInfo : IFlatbufferObject
       _tool_call_support,
       _languages,
       _dependencies,
-      _tts_capabilities);
+      _tts_capabilities,
+      _provider,
+      _o.FootprintBytes);
   }
 }
 
@@ -260,6 +279,8 @@ public class ModelInfoT
   public List<string> Languages { get; set; }
   public List<Tryll.ModelDependencyT> Dependencies { get; set; }
   public Tryll.TtsCapabilitiesInfoT TtsCapabilities { get; set; }
+  public string Provider { get; set; }
+  public ulong FootprintBytes { get; set; }
 
   public ModelInfoT() {
     this.Name = null;
@@ -278,6 +299,8 @@ public class ModelInfoT
     this.Languages = null;
     this.Dependencies = null;
     this.TtsCapabilities = null;
+    this.Provider = null;
+    this.FootprintBytes = 0;
   }
 }
 
@@ -303,6 +326,8 @@ static public class ModelInfoVerify
       && verifier.VerifyVectorOfStrings(tablePos, 30 /*Languages*/, false)
       && verifier.VerifyVectorOfTables(tablePos, 32 /*Dependencies*/, Tryll.ModelDependencyVerify.Verify, false)
       && verifier.VerifyTable(tablePos, 34 /*TtsCapabilities*/, Tryll.TtsCapabilitiesInfoVerify.Verify, false)
+      && verifier.VerifyString(tablePos, 36 /*Provider*/, false)
+      && verifier.VerifyField(tablePos, 38 /*FootprintBytes*/, 8 /*ulong*/, 8, false)
       && verifier.VerifyTableEnd(tablePos);
   }
 }

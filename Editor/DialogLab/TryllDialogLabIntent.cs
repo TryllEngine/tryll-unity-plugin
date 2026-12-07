@@ -16,6 +16,8 @@ namespace Tryll.Client.Editor
         public int Rank;
         public string Intent = "";
         public double? Distance;
+        /// <summary>LinearHead mode only: the classifier's probability for this label.</summary>
+        public double? Probability;
     }
 
     internal sealed class TryllIntentLabelProb
@@ -39,9 +41,14 @@ namespace Tryll.Client.Editor
         public string Intent = "";
         public string RejectedIntent = "";
         public string NotFoundReason = "";
+        public string Status = "";
+        public string MatchMode = "";
+        public string PolicyClass = "";
         public string Query = "";
 
         public double? Distance, RunnerUpDistance, Margin, Threshold;
+        /// <summary>LinearHead mode only: winner and runner-up probabilities, and the lead required.</summary>
+        public double? Probability, RunnerUpProbability, ProbabilityMargin;
         public string RunnerUpIntent = "";
         public string RecordId = "";
         public string RecordText = "";
@@ -108,6 +115,16 @@ namespace Tryll.Client.Editor
                     var label = string.IsNullOrEmpty(e.Intent) ? ResolveLabel(e) : e.Intent;
                     return string.IsNullOrEmpty(label) ? "found" : label + " · found";
                 }
+                if (e.ExitRoute == "unsure" || e.Status == "unsure")
+                {
+                    var reason = string.IsNullOrEmpty(e.NotFoundReason) ? "below_margin" : e.NotFoundReason;
+                    var text = "unsure · " + reason;
+                    if (!string.IsNullOrEmpty(e.PolicyClass))
+                        text += " · " + e.PolicyClass;
+                    if (!string.IsNullOrEmpty(e.MatchMode))
+                        text += " · " + e.MatchMode;
+                    return text;
+                }
                 if (!string.IsNullOrEmpty(e.NotFoundReason))
                     return "not_found · " + e.NotFoundReason;
                 return "not_found";
@@ -119,6 +136,30 @@ namespace Tryll.Client.Editor
                 if (executions[i].Accepted) classified++;
             }
             return executions.Count + " nodes · " + classified + " classified";
+        }
+
+        /// <summary>
+        /// LinearHead mode: "p 0.812 · lead 0.722 (needs 0.25)". Empty when the
+        /// execution carries no probability (the other match modes).
+        /// </summary>
+        public static string FormatProbabilityLead(TryllIntentExecution e)
+        {
+            if (e == null || !e.Probability.HasValue) return "";
+            var sb = new StringBuilder();
+            sb.Append("p ");
+            sb.Append(FormatProb(e.Probability));
+            if (e.RunnerUpProbability.HasValue)
+            {
+                sb.Append(" · lead ");
+                sb.Append(FormatProb(e.Probability.Value - e.RunnerUpProbability.Value));
+            }
+            if (e.ProbabilityMargin.HasValue)
+            {
+                sb.Append(" (needs ");
+                sb.Append(e.ProbabilityMargin.Value.ToString("0.00", CultureInfo.InvariantCulture));
+                sb.Append(")");
+            }
+            return sb.ToString();
         }
 
         public static string FormatEmptyMessage(TryllIntentExecution execution)
@@ -161,6 +202,21 @@ namespace Tryll.Client.Editor
             sb.Append(e.Threshold.HasValue
                 ? e.Threshold.Value.ToString("0.00", CultureInfo.InvariantCulture)
                 : "—");
+            if (!string.IsNullOrEmpty(e.MatchMode))
+            {
+                sb.Append(" · ");
+                sb.Append(e.MatchMode);
+            }
+            if (!string.IsNullOrEmpty(e.PolicyClass))
+            {
+                sb.Append(" · class ");
+                sb.Append(e.PolicyClass);
+            }
+            if (e.ProbabilityMargin.HasValue)
+            {
+                sb.Append(" · p-margin ");
+                sb.Append(e.ProbabilityMargin.Value.ToString("0.00", CultureInfo.InvariantCulture));
+            }
             return sb.ToString();
         }
 
@@ -268,6 +324,13 @@ namespace Tryll.Client.Editor
         {
             e.StorageName = parameters.Get("embedded_string_storage").AsString("");
             e.MetadataField = parameters.Get("metadata_field").AsString("");
+            e.Status = classification.Get("status").AsString("");
+            e.MatchMode = classification.Get("match_mode").AsString("");
+            if (string.IsNullOrEmpty(e.MatchMode))
+                e.MatchMode = parameters.Get("match_mode").AsString("");
+            e.PolicyClass = classification.Get("policy").Get("class").AsString("");
+            e.ProbabilityMargin = ReadDouble(classification.Get("policy").Get("probability_margin"))
+                ?? ReadDouble(parameters.Get("probability_margin"));
 
             var winner = classification.Get("winner");
             if (!winner.IsNull)
@@ -276,6 +339,7 @@ namespace Tryll.Client.Editor
                 e.RecordId = winner.Get("id").AsString("");
                 e.RecordText = winner.Get("text").AsString("");
                 e.Distance = ReadDouble(winner.Get("distance"));
+                e.Probability = ReadDouble(winner.Get("probability"));
                 var idx = winner.Get("index");
                 if (!idx.IsNull && idx.Kind == TryllJsonKind.Number)
                     e.RecordIndex = idx.AsInt();
@@ -287,6 +351,7 @@ namespace Tryll.Client.Editor
                 e.RunnerUpIntent = runner.Get("intent").AsString("");
                 e.RunnerUpDistance = ReadDouble(runner.Get("distance"));
                 e.Margin = ReadDouble(runner.Get("margin"));
+                e.RunnerUpProbability = ReadDouble(runner.Get("probability"));
             }
 
             foreach (var row in classification.Get("topk").AsArray())
@@ -297,6 +362,7 @@ namespace Tryll.Client.Editor
                     Rank = row.Get("rank").AsInt(),
                     Intent = row.Get("intent").AsString(""),
                     Distance = ReadDouble(row.Get("distance")),
+                    Probability = ReadDouble(row.Get("probability")),
                 });
             }
 
@@ -304,6 +370,8 @@ namespace Tryll.Client.Editor
             var rejectedDist = ReadDouble(classification.Get("rejected_distance"));
             if (!e.Distance.HasValue) e.Distance = rejectedDist;
             if (!e.Distance.HasValue && e.Topk.Count > 0) e.Distance = e.Topk[0].Distance;
+            // Unsure and not_found carry no winner: the best label is topk[0].
+            if (!e.Probability.HasValue && e.Topk.Count > 0) e.Probability = e.Topk[0].Probability;
         }
 
         static void ParseLlm(

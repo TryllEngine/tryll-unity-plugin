@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllWriteToMemoryParams {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -27,7 +27,7 @@ namespace Tryll.Client
         public override TryllNodeType NodeType => TryllNodeType.WriteToMemory;
 
         /// <summary>Reference page of this node type, opened by the editor's help button.</summary>
-        public override string DocsUrl => "https://docs.tryllengine.com/v0.10/reference/nodes/write-to-memory.html";
+        public override string DocsUrl => "https://docs.tryllengine.com/v0.11/reference/nodes/write-to-memory.html";
 
         [TryllGroup("Input", First = true)]
         [Tooltip("Text to store: the player's message or an earlier node's output. Empty = the player's message.")]

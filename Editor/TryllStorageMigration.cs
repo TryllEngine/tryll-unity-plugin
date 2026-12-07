@@ -151,7 +151,7 @@ namespace Tryll.Client.Editor
 
         private static void RelaunchIfNeeded()
         {
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
             if (!TryllServerProcess.IsRunning)
                 return;
             var settings = TryllRuntimeSettings.Load();

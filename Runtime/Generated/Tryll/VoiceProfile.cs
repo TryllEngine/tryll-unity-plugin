@@ -86,6 +86,14 @@ public struct VoiceProfile : IFlatbufferObject
   public ArraySegment<byte>? GetDefaultDeliveryModeBytes() { return __p.__vector_as_arraysegment(24); }
 #endif
   public byte[] GetDefaultDeliveryModeArray() { return __p.__vector_as_array<byte>(24); }
+  /// Output volume multiplier. 1.0 = native. Must stay 1.0 on models without
+  /// loudness control (every family except Lingotion).
+  public float Loudness { get { int o = __p.__offset(26); return o != 0 ? __p.bb.GetFloat(o + __p.bb_pos) : (float)1.0f; } }
+  /// Least silence between two sentences, in ms at speed 1.0, 0-2000. The
+  /// server measures the silence a sentence already ends with and adds only
+  /// the rest; nothing after a turn's last sentence. Divided by the effective
+  /// speed (speed x the mode's speed_scale). 0 = no padding. All families.
+  public float SentenceGapMs { get { int o = __p.__offset(28); return o != 0 ? __p.bb.GetFloat(o + __p.bb_pos) : (float)400.0f; } }
 
   public static Offset<Tryll.VoiceProfile> CreateVoiceProfile(FlatBufferBuilder builder,
       StringOffset tts_model_nameOffset = default(StringOffset),
@@ -98,8 +106,12 @@ public struct VoiceProfile : IFlatbufferObject
       Tryll.VoicePreparation prepare = Tryll.VoicePreparation.Eager,
       bool emit_visemes = false,
       VectorOffset delivery_modesOffset = default(VectorOffset),
-      StringOffset default_delivery_modeOffset = default(StringOffset)) {
-    builder.StartTable(11);
+      StringOffset default_delivery_modeOffset = default(StringOffset),
+      float loudness = 1.0f,
+      float sentence_gap_ms = 400.0f) {
+    builder.StartTable(13);
+    VoiceProfile.AddSentenceGapMs(builder, sentence_gap_ms);
+    VoiceProfile.AddLoudness(builder, loudness);
     VoiceProfile.AddDefaultDeliveryMode(builder, default_delivery_modeOffset);
     VoiceProfile.AddDeliveryModes(builder, delivery_modesOffset);
     VoiceProfile.AddExpressiveness(builder, expressiveness);
@@ -114,7 +126,7 @@ public struct VoiceProfile : IFlatbufferObject
     return VoiceProfile.EndVoiceProfile(builder);
   }
 
-  public static void StartVoiceProfile(FlatBufferBuilder builder) { builder.StartTable(11); }
+  public static void StartVoiceProfile(FlatBufferBuilder builder) { builder.StartTable(13); }
   public static void AddTtsModelName(FlatBufferBuilder builder, StringOffset ttsModelNameOffset) { builder.AddOffset(0, ttsModelNameOffset.Value, 0); }
   public static void AddSpeakerId(FlatBufferBuilder builder, int speakerId) { builder.AddInt(1, speakerId, 0); }
   public static void AddReferenceVoice(FlatBufferBuilder builder, StringOffset referenceVoiceOffset) { builder.AddOffset(2, referenceVoiceOffset.Value, 0); }
@@ -131,6 +143,8 @@ public struct VoiceProfile : IFlatbufferObject
   public static VectorOffset CreateDeliveryModesVectorBlock(FlatBufferBuilder builder, IntPtr dataPtr, int sizeInBytes) { builder.StartVector(1, sizeInBytes, 1); builder.Add<Offset<Tryll.DeliveryMode>>(dataPtr, sizeInBytes); return builder.EndVector(); }
   public static void StartDeliveryModesVector(FlatBufferBuilder builder, int numElems) { builder.StartVector(4, numElems, 4); }
   public static void AddDefaultDeliveryMode(FlatBufferBuilder builder, StringOffset defaultDeliveryModeOffset) { builder.AddOffset(10, defaultDeliveryModeOffset.Value, 0); }
+  public static void AddLoudness(FlatBufferBuilder builder, float loudness) { builder.AddFloat(11, loudness, 1.0f); }
+  public static void AddSentenceGapMs(FlatBufferBuilder builder, float sentenceGapMs) { builder.AddFloat(12, sentenceGapMs, 400.0f); }
   public static Offset<Tryll.VoiceProfile> EndVoiceProfile(FlatBufferBuilder builder) {
     int o = builder.EndTable();
     builder.Required(o, 4);  // tts_model_name
@@ -154,6 +168,8 @@ public struct VoiceProfile : IFlatbufferObject
     _o.DeliveryModes = new List<Tryll.DeliveryModeT>();
     for (var _j = 0; _j < this.DeliveryModesLength; ++_j) {_o.DeliveryModes.Add(this.DeliveryModes(_j).HasValue ? this.DeliveryModes(_j).Value.UnPack() : null);}
     _o.DefaultDeliveryMode = this.DefaultDeliveryMode;
+    _o.Loudness = this.Loudness;
+    _o.SentenceGapMs = this.SentenceGapMs;
   }
   public static Offset<Tryll.VoiceProfile> Pack(FlatBufferBuilder builder, VoiceProfileT _o) {
     if (_o == null) return default(Offset<Tryll.VoiceProfile>);
@@ -180,7 +196,9 @@ public struct VoiceProfile : IFlatbufferObject
       _o.Prepare,
       _o.EmitVisemes,
       _delivery_modes,
-      _default_delivery_mode);
+      _default_delivery_mode,
+      _o.Loudness,
+      _o.SentenceGapMs);
   }
 }
 
@@ -197,6 +215,8 @@ public class VoiceProfileT
   public bool EmitVisemes { get; set; }
   public List<Tryll.DeliveryModeT> DeliveryModes { get; set; }
   public string DefaultDeliveryMode { get; set; }
+  public float Loudness { get; set; }
+  public float SentenceGapMs { get; set; }
 
   public VoiceProfileT() {
     this.TtsModelName = null;
@@ -210,6 +230,8 @@ public class VoiceProfileT
     this.EmitVisemes = false;
     this.DeliveryModes = null;
     this.DefaultDeliveryMode = null;
+    this.Loudness = 1.0f;
+    this.SentenceGapMs = 400.0f;
   }
 }
 
@@ -230,6 +252,8 @@ static public class VoiceProfileVerify
       && verifier.VerifyField(tablePos, 20 /*EmitVisemes*/, 1 /*bool*/, 1, false)
       && verifier.VerifyVectorOfTables(tablePos, 22 /*DeliveryModes*/, Tryll.DeliveryModeVerify.Verify, false)
       && verifier.VerifyString(tablePos, 24 /*DefaultDeliveryMode*/, false)
+      && verifier.VerifyField(tablePos, 26 /*Loudness*/, 4 /*float*/, 4, false)
+      && verifier.VerifyField(tablePos, 28 /*SentenceGapMs*/, 4 /*float*/, 4, false)
       && verifier.VerifyTableEnd(tablePos);
   }
 }

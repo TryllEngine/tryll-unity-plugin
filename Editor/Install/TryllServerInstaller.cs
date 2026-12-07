@@ -149,6 +149,7 @@ namespace Tryll.Client.Editor
                 await Task.Run(() => ExtractSafely(zipPath, staging, ct), ct).ConfigureAwait(false);
                 if (!File.Exists(Path.Combine(staging, TryllServerProcess.ExeName)))
                     return Result.Fail("extract_failed", $"The zip has no {TryllServerProcess.ExeName}.");
+                MakeServerExecutables(staging);
                 ReplaceDirectory(staging, dest);
                 return new Result { Ok = true, Code = "ok", Variant = variant.name, Bytes = bytes };
             }
@@ -329,6 +330,22 @@ namespace Tryll.Client.Editor
                     using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
                         input.CopyTo(output, 1 << 20);
                 }
+            }
+        }
+
+        /// <summary>
+        /// macOS: ZipArchive ignores Unix modes, so set 0755 on the server executables
+        /// after extraction. No-op on Windows.
+        /// </summary>
+        internal static void MakeServerExecutables(string dir)
+        {
+            if (!TryllPlatform.IsMacOS)
+                return;
+            foreach (string name in new[] { TryllPlatform.ServerExeName, TryllPlatform.ClientProdExeName })
+            {
+                string path = Path.Combine(dir, name);
+                if (File.Exists(path) && !TryllPlatform.MakeExecutable(path))
+                    throw new IOException($"Could not mark {name} executable.");
             }
         }
 

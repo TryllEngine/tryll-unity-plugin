@@ -94,6 +94,11 @@ namespace Tryll.Client.Editor
             _sessionReadyEmitted = false;
             _createSessionRequested = false;
 
+            // A settings change restarts the server under every open window: come back
+            // on the new one. Stays subscribed in Error so a failed session recovers too.
+            TryllEditorServerRestart.Restarted -= OnServerRestarted;
+            TryllEditorServerRestart.Restarted += OnServerRestarted;
+
             if (DebugInhibitLaunchForTests)
             {
                 DebugEnterConnectingForTests(TryllClient.EnsureEditorInstance());
@@ -155,6 +160,7 @@ namespace Tryll.Client.Editor
 
         public void Stop()
         {
+            TryllEditorServerRestart.Restarted -= OnServerRestarted;
             // Invalidate every in-flight async continuation (model guard, etc.).
             _generation++;
             _sessionReadyEmitted = false;
@@ -172,6 +178,13 @@ namespace Tryll.Client.Editor
             // down a server other editor windows may still be using and skips the
             // graceful shutdown (no flushed logs / telemetry).
             SetState(State.Idle, TryllEditorUiContract.StatusIdle);
+        }
+
+        private void OnServerRestarted()
+        {
+            if (CurrentState == State.Idle) return;
+            Stop();
+            Start();
         }
 
         private void HookEvents()

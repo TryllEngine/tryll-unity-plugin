@@ -17,7 +17,7 @@ namespace Tryll.Client
     ///    and hooks <see cref="Application.quitting"/> for orderly teardown.
     ///
     /// 2. When <see cref="TryllRuntimeSettings.AutoLaunchServer"/> is enabled,
-    ///    spawns <c>tryll_server.exe</c> via <see cref="TryllServerProcess"/>.
+    ///    spawns <c>tryll_server</c> (<c>.exe</c> on Windows) via <see cref="TryllServerProcess"/>.
     /// </summary>
     internal static class TryllClientModule
     {
@@ -53,12 +53,12 @@ namespace Tryll.Client
             {
                 if (!TryllServerProcess.TryLaunch(settings, out var err) && err != null)
                 {
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN || UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
                     // Surface a loud, actionable error: most often the bundled server
                     // folder is missing or empty (server not built yet).
                     TryllLog.Error($"AutoLaunchServer failed — {err}");
 #else
-                    // The bundled server is Windows-only; not an error elsewhere.
+                    // The bundled server runs on Windows and macOS only; not an error elsewhere.
                     TryllLog.Warning($"AutoLaunchServer: {err}");
 #endif
                 }

@@ -11,7 +11,9 @@ namespace Tryll.Client.Internal
     /// Per-user folder where the Editor installs the Tryll server when the package does
     /// not bundle one (a Git URL install). Layout:
     /// <c>%LOCALAPPDATA%\Tryll\server\&lt;version&gt;\&lt;variant&gt;\tryll_server.exe</c>,
-    /// with variant <c>full</c> (CUDA + Vulkan) or <c>lite</c> (CPU + Vulkan).
+    /// with variant <c>full</c> (CUDA + Vulkan) or <c>lite</c> (CPU + Vulkan). On macOS
+    /// the root is <c>~/Library/Application Support/Tryll/server</c>, the exe is
+    /// <c>tryll_server</c> and <c>lite</c> is the only variant (CPU + Metal).
     ///
     /// <para>
     /// The folder is outside the read-only package cache, so a server that writes next
@@ -36,8 +38,7 @@ namespace Tryll.Client.Internal
                 string overridden = Environment.GetEnvironmentVariable(RootEnvVar);
                 if (!string.IsNullOrEmpty(overridden))
                     return Path.GetFullPath(overridden);
-                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                return Path.Combine(local, "Tryll", "server");
+                return Path.Combine(TryllPlatform.AppDataRoot, "server");
             }
         }
 

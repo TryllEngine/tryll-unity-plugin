@@ -19,7 +19,10 @@ namespace Tryll.Client.Editor
     /// <summary>
     /// Copies the bundled server payload from the package's <c>.Server/</c> folder into the
     /// build output so a packaged Windows game can auto-launch <c>tryll_server.exe</c> with
-    /// no path configuration.
+    /// no path configuration. A macOS game gets <c>tryll_server</c> in
+    /// <c>&lt;Game&gt;.app/Contents/Resources/Tryll/Server/</c> and storage in
+    /// <c>Contents/Resources/Data/StreamingAssets/Tryll/</c>; then every Mach-O is signed
+    /// and the <c>.app</c> re-signed (<see cref="TryllMacPlayerSigning"/>).
     ///
     /// The selected build variant (<c>Default</c>/<c>Release</c>, per
     /// <see cref="TryllRuntimeSettings.ServerBuildVariant"/>) is flattened into
@@ -70,8 +73,19 @@ namespace Tryll.Client.Editor
         public void OnPostprocessBuild(BuildReport report)
         {
             var platform = report.summary.platform;
-            if (platform != BuildTarget.StandaloneWindows64 && platform != BuildTarget.StandaloneWindows)
-                return; // Bundled server is Windows-only.
+            if (!TryllPlayerBuildPlatform.IsTryllPlayerTarget(platform))
+                return; // Bundled server: Windows and macOS players only.
+            if (TryllPlayerBuildPlatform.SkipsCrossOsBuildWithoutServer(platform, logWarning: false))
+                return;
+            TryllPlayerBuildPlatform.FailIfUnsupported(platform, report.summary.outputPath);
+            bool mac = TryllPlayerBuildPlatform.IsMacTarget(platform);
+            if (mac)
+            {
+                string minimumOs = TryllPlayerBuildPlatform.MacMinimumOsWarning(
+                    PlayerSettings.macOS.targetOSVersion);
+                if (minimumOs != null)
+                    Debug.LogWarning(minimumOs);
+            }
 
             TryllWorkflowModelPreBuildCheck.LogMultiManifestIfNeeded();
 
@@ -79,8 +93,13 @@ namespace Tryll.Client.Editor
             if (string.IsNullOrEmpty(buildDir))
                 throw new BuildFailedException("[Tryll] Could not determine build output directory; cannot stage server.");
 
-            string dest      = Path.Combine(buildDir, BuildServerDir);
-            string destTryll = ResolvePlayerStreamingTryllDir(report.summary.outputPath);
+            string appPath   = mac ? report.summary.outputPath.TrimEnd('/', '\\') : null;
+            string dest      = mac
+                ? TryllPlayerBuildPlatform.MacBundleServerDir(appPath)
+                : Path.Combine(buildDir, BuildServerDir);
+            // macOS: cleanup also removes the Resources/Tryll parent.
+            string destRoot  = mac ? Path.GetDirectoryName(dest) : dest;
+            string destTryll = ResolvePlayerStreamingTryllDir(report.summary.outputPath, platform);
             try
             {
                 var settings = TryllRuntimeSettings.Load();
@@ -99,7 +118,8 @@ namespace Tryll.Client.Editor
                     return;
                 }
 
-                bool includeCuda = settings != null
+                // CUDA is Windows-only; a Mac payload has none to stage.
+                bool includeCuda = !mac && settings != null
                     && settings.LlamaCppBackend == TryllLlamaCppBackend.Auto;
                 if (includeCuda && !File.Exists(Path.Combine(source, "ggml-cuda.dll")))
                 {
@@ -114,9 +134,11 @@ namespace Tryll.Client.Editor
                 // TryllWorkflowModelPreBuildCheck runs the same plan before the player is built.
                 string storageRoot = ResolveStorageRoot(settings);
                 var production = LoadProductionNames();
+                var lingotionVoices = TryllLingotionBuildStaging.TakeVoices(production);
                 var modelPlan = PlanManifestModels(
                     source, Path.Combine(storageRoot, StorageModelsDirName), production);
                 FailIfIncomplete(modelPlan);
+                TryllLingotionBuildStaging.Check(settings, storageRoot, lingotionVoices);
 
                 if (!TryResolveClientProd(source, out ClientProdSelection prod, out string prodError))
                 {
@@ -128,24 +150,34 @@ namespace Tryll.Client.Editor
 
                 // Wipe any previous Server/ so demoted models and stale variant DLLs
                 // from incremental rebuilds into the same folder never ship.
-                if (Directory.Exists(dest))
-                    Directory.Delete(dest, recursive: true);
+                if (Directory.Exists(destRoot))
+                    Directory.Delete(destRoot, recursive: true);
 
                 int copied = CopyServerPayload(source, dest, includeCuda);
                 Directory.CreateDirectory(dest);
-                File.Copy(prod.ExePath, Path.Combine(dest, "tryll_server.exe"), overwrite: true);
+                string stagedExe = Path.Combine(dest, TryllPlatform.ServerExeName);
+                File.Copy(prod.ExePath, stagedExe, overwrite: true);
                 File.Copy(prod.ManifestPath, Path.Combine(dest, "tryll_server.build.json"), overwrite: true);
                 copied += 2;
+                if (mac && !TryllPlatform.MakeExecutable(stagedExe))
+                    throw new BuildFailedException($"[Tryll] Could not mark '{stagedExe}' executable.");
                 Debug.Log($"[Tryll] Copied bundled server payload '{variant}' ({copied} files) to '{dest}'" +
-                          (includeCuda ? " (including llama.cpp CUDA DLLs)." : " (Vulkan: CUDA DLLs omitted)."));
+                          (mac ? "." : includeCuda ? " (including llama.cpp CUDA DLLs)." : " (Vulkan: CUDA DLLs omitted)."));
 
                 StageProjectUserModelsDir(dest);
                 StageProjectUserModelsCatalog(dest);
 
                 ApplyProductionLogging(dest);
 
-                int storageFiles = StageStorageDirectory(source, storageRoot, destTryll, production, modelPlan);
+                int storageFiles = StageStorageDirectory(
+                    source, storageRoot, destTryll, production, modelPlan,
+                    TryllLingotionBuildStaging.StorageFolderToExclude(settings));
                 Debug.Log($"[Tryll] Staged storage ({storageFiles} files) to '{destTryll}'.");
+                TryllLingotionBuildStaging.Stage(settings, storageRoot, destTryll, lingotionVoices);
+
+                // Unity signed the .app before this callback; adding files broke its seal.
+                if (mac)
+                    TryllMacPlayerSigning.PrepareStagedServer(appPath, dest);
             }
             catch (Exception ex)
             {
@@ -153,7 +185,7 @@ namespace Tryll.Client.Editor
                 // so the previous build cannot be restored. Remove what we staged instead: a
                 // build folder without Server/ is visibly broken, while a half-staged one
                 // (models but no downloads.json) looks runnable and is not.
-                DeletePartialStaging(dest, destTryll);
+                DeletePartialStaging(destRoot, destTryll);
                 if (ex is BuildFailedException)
                     throw;
                 throw new BuildFailedException(
@@ -192,11 +224,15 @@ namespace Tryll.Client.Editor
             string source = ResolveServerSource(settings, out _);
             if (source == null) return;
 
+            var production = LoadProductionNames();
+            var lingotionVoices = TryllLingotionBuildStaging.TakeVoices(production);
+            string storageRoot = ResolveStorageRoot(settings);
             var plan = PlanManifestModels(
                 source,
-                Path.Combine(ResolveStorageRoot(settings), StorageModelsDirName),
-                LoadProductionNames());
+                Path.Combine(storageRoot, StorageModelsDirName),
+                production);
             FailIfIncomplete(plan);
+            TryllLingotionBuildStaging.Check(settings, storageRoot, lingotionVoices);
         }
 
         /// <summary>Best-effort removal of the folders this postprocessor stages.</summary>
@@ -217,14 +253,18 @@ namespace Tryll.Client.Editor
         }
 
         /// <summary>
-        /// Player storage root under the build's StreamingAssets folder.
+        /// Player storage root under the build's StreamingAssets folder (Windows layout).
         /// </summary>
         internal static string ResolvePlayerStreamingTryllDir(string playerExePath)
-        {
-            string buildDir = Path.GetDirectoryName(playerExePath);
-            string gameName = Path.GetFileNameWithoutExtension(playerExePath);
-            return Path.GetFullPath(Path.Combine(buildDir, gameName + "_Data", "StreamingAssets", "Tryll"));
-        }
+            => ResolvePlayerStreamingTryllDir(playerExePath, BuildTarget.StandaloneWindows64);
+
+        /// <summary>
+        /// Player storage root under StreamingAssets for <paramref name="target"/>:
+        /// <c>&lt;Game&gt;_Data/StreamingAssets/Tryll</c> on Windows,
+        /// <c>&lt;Game&gt;.app/Contents/Resources/Data/StreamingAssets/Tryll</c> on macOS.
+        /// </summary>
+        internal static string ResolvePlayerStreamingTryllDir(string playerPath, BuildTarget target)
+            => TryllPlayerBuildPlatform.StreamingTryllDir(playerPath, target);
 
         /// <summary>
         /// Fail closed when the project already has <c>Assets/StreamingAssets/Tryll</c>,
@@ -301,16 +341,19 @@ namespace Tryll.Client.Editor
         /// <summary>
         /// The player executable is ClientProd, either under its release name
         /// <c>tryll_server_client_prod.exe</c> or as <c>tryll_server.exe</c> in a
-        /// ClientProd build directory. The manifest must say <c>ClientProd</c>.
+        /// ClientProd build directory (no <c>.exe</c> on macOS). The manifest must say
+        /// <c>ClientProd</c>.
         /// </summary>
         internal static bool TryResolveClientProd(
             string source, out ClientProdSelection selection, out string error)
         {
             selection = default;
             error = null;
-            string renamedExe = Path.Combine(source, "tryll_server_client_prod.exe");
+            string prodName = TryllPlatform.ClientProdExeName;
+            string serverName = TryllPlatform.ServerExeName;
+            string renamedExe = Path.Combine(source, prodName);
             string renamedManifest = Path.Combine(source, "tryll_server_client_prod.build.json");
-            string directExe = Path.Combine(source, "tryll_server.exe");
+            string directExe = Path.Combine(source, serverName);
             string directManifest = Path.Combine(source, "tryll-build.json");
 
             string exe;
@@ -329,8 +372,8 @@ namespace Tryll.Client.Editor
             if (!File.Exists(exe) || !File.Exists(manifest))
             {
                 error = "[Tryll] Player builds require a ClientProd server "
-                    + "(tryll_server_client_prod.exe plus tryll_server_client_prod.build.json, "
-                    + "or tryll_server.exe whose tryll-build.json says ClientProd).";
+                    + "(" + prodName + " plus tryll_server_client_prod.build.json, "
+                    + "or " + serverName + " whose tryll-build.json says ClientProd).";
                 return false;
             }
 
@@ -381,8 +424,10 @@ namespace Tryll.Client.Editor
 
         private static bool IsFlavorExecutableOrManifest(string name)
         {
-            return string.Equals(name, "tryll_server.exe", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "tryll_server_client_prod.exe", StringComparison.OrdinalIgnoreCase)
+            return string.Equals(name, TryllPlatform.WindowsServerExeName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, TryllPlatform.WindowsClientProdExeName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, TryllPlatform.PosixServerExeName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, TryllPlatform.PosixClientProdExeName, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "tryll-build.json", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "tryll_server.build.json", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, "tryll_server_client_prod.build.json", StringComparison.OrdinalIgnoreCase);
@@ -400,20 +445,25 @@ namespace Tryll.Client.Editor
 
         /// <summary>
         /// Copy project storage into the player's StreamingAssets/Tryll, then stage
-        /// Production models into models/ with a filtered downloads.json.
+        /// Production models into models/ with a filtered downloads.json. The Lingotion
+        /// folder (<paramref name="lingotionFolder"/>, storage-relative) is left out:
+        /// <see cref="TryllLingotionBuildStaging"/> stages only its Production voices.
         /// </summary>
         private static int StageStorageDirectory(
             string serverSource,
             string storageRoot,
             string destTryll,
             HashSet<string> production,
-            ModelStagingPlan modelPlan)
+            ModelStagingPlan modelPlan,
+            string lingotionFolder)
         {
             if (Directory.Exists(destTryll))
                 Directory.Delete(destTryll, recursive: true);
             Directory.CreateDirectory(destTryll);
 
             var excludedLocalPaths = CollectLocalPathFoldersToExclude(serverSource, storageRoot, production);
+            if (!string.IsNullOrEmpty(lingotionFolder))
+                excludedLocalPaths.Add(lingotionFolder);
 
             int copied = 0;
             if (Directory.Exists(storageRoot))
@@ -743,7 +793,7 @@ namespace Tryll.Client.Editor
             return names;
         }
 
-        private static void CopyTree(string source, string dest)
+        internal static void CopyTree(string source, string dest)
         {
             Directory.CreateDirectory(dest);
             string prefix = Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)

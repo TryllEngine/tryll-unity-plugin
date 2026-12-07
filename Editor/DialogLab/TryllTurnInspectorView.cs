@@ -740,7 +740,8 @@ namespace Tryll.Client.Editor
             name.style.fontSize = 11; name.style.minWidth = 0;
             head.Add(name);
             bool found = e.Accepted;
-            var chip = Chip(found ? "found" : "not_found",
+            bool unsure = e.ExitRoute == "unsure" || e.Status == "unsure";
+            var chip = Chip(found ? "found" : unsure ? "unsure" : "not_found",
                 found ? ColOk : ColWarn,
                 found ? OkBg : WarnBg,
                 found ? OkBorder : WarnBorder);
@@ -775,6 +776,9 @@ namespace Tryll.Client.Editor
                     + (string.IsNullOrEmpty(e.RecordId) ? "" : " · id " + e.RecordId)
                     + (e.RecordIndex.HasValue ? " · index " + e.RecordIndex.Value : ""));
                 meta.style.color = Dim; meta.style.fontSize = 11; meta.style.minWidth = 0;
+                var lead = TryllDialogLabIntent.FormatProbabilityLead(e);
+                if (!string.IsNullOrEmpty(lead))
+                    meta.text += " · " + lead;
                 box.Add(meta);
 
                 if (!string.IsNullOrEmpty(e.RecordText))
@@ -789,7 +793,10 @@ namespace Tryll.Client.Editor
                 {
                     box.Add(Muted("runner-up " + e.RunnerUpIntent
                         + " @ " + TryllDialogLabIntent.FormatDistance(e.RunnerUpDistance)
-                        + " (margin " + TryllDialogLabIntent.FormatDistance(e.Margin) + ")"));
+                        + " (margin " + TryllDialogLabIntent.FormatDistance(e.Margin) + ")"
+                        + (e.RunnerUpProbability.HasValue
+                            ? " · p " + TryllDialogLabIntent.FormatProb(e.RunnerUpProbability)
+                            : "")));
                 }
                 else
                 {
@@ -812,6 +819,9 @@ namespace Tryll.Client.Editor
                             ? " (threshold " + e.Threshold.Value.ToString("0.00",
                                 System.Globalization.CultureInfo.InvariantCulture) + ")"
                             : "")));
+                    var lead = TryllDialogLabIntent.FormatProbabilityLead(e);
+                    if (!string.IsNullOrEmpty(lead))
+                        box.Add(Muted(lead));
                 }
             }
 
@@ -835,6 +845,12 @@ namespace Tryll.Client.Editor
                 var dl = new Label(TryllDialogLabIntent.FormatDistance(hit.Distance));
                 dl.style.color = beyond ? Faint : Txt; dl.style.width = 60; dl.style.flexShrink = 0;
                 row.Add(dl);
+                if (hit.Probability.HasValue)
+                {
+                    var pl = new Label("p " + TryllDialogLabIntent.FormatProb(hit.Probability));
+                    pl.style.color = beyond ? Faint : Txt; pl.style.width = 56; pl.style.flexShrink = 0;
+                    row.Add(pl);
+                }
                 var il = new Label(hit.Intent ?? "");
                 il.style.color = beyond ? Faint : Dim; il.style.flexGrow = 1;
                 il.style.minWidth = 0; il.style.whiteSpace = WhiteSpace.Normal;

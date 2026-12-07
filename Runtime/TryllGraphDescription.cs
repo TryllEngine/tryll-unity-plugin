@@ -155,6 +155,17 @@ namespace Tryll.Client
         Hybrid  = 2,
     }
 
+    /// <summary>How ClassifyIntent scores a label. Mirrors IntentMatchMode in common_enums.fbs.</summary>
+    public enum TryllIntentMatchMode : byte
+    {
+        /// <summary>Distance to the closest example of the label.</summary>
+        NearestExample = 0,
+        /// <summary>Distance to the mean of the label's examples.</summary>
+        LabelCentroid = 1,
+        /// <summary>A classifier trained on every label's examples when the knowledge base is baked.</summary>
+        LinearHead = 2,
+    }
+
     /// <summary>How Retrieve addresses knowledge. Mirrors KnowledgeSourceKind in common_enums.fbs.</summary>
     public enum TryllKnowledgeSourceKind : byte
     {

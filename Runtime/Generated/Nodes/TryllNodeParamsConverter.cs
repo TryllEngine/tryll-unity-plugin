@@ -9,7 +9,7 @@ using Google.FlatBuffers;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllNodeParamsConverter {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 

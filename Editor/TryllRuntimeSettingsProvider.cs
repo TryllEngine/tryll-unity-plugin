@@ -15,7 +15,7 @@ namespace Tryll.Client.Editor
     /// </summary>
     internal sealed class TryllRuntimeSettingsProvider : SettingsProvider
     {
-        private const string SettingsPath    = "Project/Tryll Client";
+        internal const string SettingsPath   = "Project/Tryll Client";
         private const string ResourceFolder  = "Assets/Resources";
 
         private SerializedObject _serializedSettings;
@@ -29,7 +29,7 @@ namespace Tryll.Client.Editor
             return new TryllRuntimeSettingsProvider(SettingsPath, SettingsScope.Project)
             {
                 label    = "Tryll Client",
-                keywords = new HashSet<string>(new[] { "Tryll", "AI", "inference", "server", "NPC", "cuda", "vulkan", "gpu" })
+                keywords = new HashSet<string>(new[] { "Tryll", "AI", "inference", "server", "NPC", "cuda", "vulkan", "metal", "gpu" })
             };
         }
 
@@ -46,11 +46,13 @@ namespace Tryll.Client.Editor
 
             EditorGUILayout.LabelField("Server Process", EditorStyles.boldLabel);
             EditorGUILayout.PropertyField(_serializedSettings.FindProperty(nameof(TryllRuntimeSettings.AutoLaunchServer)));
-            EditorGUILayout.PropertyField(_serializedSettings.FindProperty(nameof(TryllRuntimeSettings.LlamaCppBackend)));
+            DrawLlamaCppBackend(_serializedSettings.FindProperty(nameof(TryllRuntimeSettings.LlamaCppBackend)));
+            if (Internal.TryllPlatform.IsMacOS)
+                TryllMacPlayerSigning.DrawIdentityField();
 
-            // The build-variant selector is only meaningful when more than one variant folder
-            // (e.g. Default + Release) is present under the package's .Server/ folder. Otherwise
-            // Default is always used, so hide the option to avoid confusion.
+            // The selector is only meaningful when more than one variant contains
+            // tryll_server.exe. Otherwise that single variant is used (an empty folder
+            // does not count), so hide the option.
             var variants = Internal.TryllServerProcess.EditorAvailableVariants();
             if (variants.Length > 1)
             {
@@ -141,7 +143,64 @@ namespace Tryll.Client.Editor
                 "Clear the provider to use the Locale field above.",
                 MessageType.None);
 
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Lingotion", EditorStyles.boldLabel);
+            DrawLingotionSettings();
+
             _serializedSettings.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // Windows offers Vulkan/Auto (CUDA when staged); macOS offers Auto/Metal/Cpu.
+        // The asset is shared across OSes, so the macOS "Auto" stores Vulkan: it launches
+        // as auto (Metal) on a Mac and keeps the Windows default (Vulkan, no CUDA staging).
+        // Storing the Auto enum would turn on CUDA for Windows teammates.
+        private static readonly TryllLlamaCppBackend[] WindowsBackends =
+            { TryllLlamaCppBackend.Vulkan, TryllLlamaCppBackend.Auto };
+        private static readonly string[] WindowsBackendLabels = { "Vulkan", "Auto" };
+        private static readonly TryllLlamaCppBackend[] MacBackends =
+            { TryllLlamaCppBackend.Vulkan, TryllLlamaCppBackend.Metal, TryllLlamaCppBackend.Cpu };
+        private static readonly string[] MacBackendLabels = { "Auto", "Metal", "Cpu" };
+
+        /// <summary>
+        /// Backend picker limited to what this editor's OS can run. A value from the other
+        /// OS shows as what it launches here (Vulkan and Auto read as Auto on a Mac) and is
+        /// only rewritten when the user picks something.
+        /// </summary>
+        private static void DrawLlamaCppBackend(SerializedProperty prop)
+        {
+            if (prop == null) return;
+            bool mac = Internal.TryllPlatform.IsMacOS;
+            var choices = mac ? MacBackends : WindowsBackends;
+            var labelText = mac ? MacBackendLabels : WindowsBackendLabels;
+            var current = (TryllLlamaCppBackend)prop.intValue;
+            string currentCli = TryllRuntimeSettings.LlamaCppBackendCliValue(current, mac);
+            var labels = new GUIContent[choices.Length];
+            for (int i = 0; i < choices.Length; i++)
+                labels[i] = new GUIContent(labelText[i]);
+            int index = System.Array.IndexOf(choices, current);
+            if (index < 0)
+            {
+                // A value set on the other OS: show the choice it launches as here.
+                index = 0;
+                for (int i = 0; i < choices.Length; i++)
+                {
+                    if (TryllRuntimeSettings.LlamaCppBackendCliValue(choices[i], mac) == currentCli)
+                    {
+                        index = i;
+                        break;
+                    }
+                }
+            }
+            var label = new GUIContent("Llama Cpp Backend", mac
+                ? "llama.cpp backend for the auto-launched server. Auto and Metal use the Apple GPU; " +
+                  "Cpu runs without it. Ignored when Auto Launch Server is off."
+                : "llama.cpp GPU plugin for the auto-launched server. Vulkan is portable. " +
+                  "Auto uses CUDA on NVIDIA when the CUDA files were staged. " +
+                  "Ignored when Auto Launch Server is off.");
+            EditorGUI.BeginChangeCheck();
+            int picked = EditorGUILayout.Popup(label, index, labels);
+            if (EditorGUI.EndChangeCheck() && picked >= 0 && picked < choices.Length)
+                prop.intValue = (int)choices[picked];
         }
 
         private void DrawStorageDataFolder()
@@ -183,16 +242,122 @@ namespace Tryll.Client.Editor
             }
 
             if (!string.Equals(previous ?? "", prop.stringValue ?? "", System.StringComparison.Ordinal)
-                && Internal.TryllServerProcess.IsRunning
                 && _serializedSettings.targetObject is TryllRuntimeSettings live)
             {
                 _serializedSettings.ApplyModifiedPropertiesWithoutUndo();
-                if (!Internal.TryllServerProcess.TryLaunch(live, out string launchError)
-                    && !string.IsNullOrEmpty(launchError))
+                TryllEditorServerRestart.Restart(live, "Storage data folder");
+            }
+        }
+
+        private string _lingotionKeyDraft;
+
+        private void DrawLingotionSettings()
+        {
+            var enabledProp = _serializedSettings.FindProperty(nameof(TryllRuntimeSettings.EnableLingotion));
+            bool wasEnabled = enabledProp.boolValue;
+            enabledProp.boolValue = EditorGUILayout.Toggle(
+                new GUIContent("Enable Lingotion",
+                    "Lingotion voices, imported from .lingotion files in Window > Tryll > Model Manager."),
+                wasEnabled);
+            if (!enabledProp.boolValue)
+            {
+                if (wasEnabled)
+                    RelaunchForLingotion("setting");
+                return;
+            }
+
+            EditorGUILayout.HelpBox(
+                "Import voices with \"Import Lingotion voice…\" in Window > Tryll > Model Manager. " +
+                "They are kept in the folder below, inside the storage root. Like other models, a " +
+                "voice ships only when you register it as Production in the Model Manager. Voices " +
+                "are licensed per game title from Lingotion. The licence key is saved in " +
+                "ProjectSettings/Tryll.Lingotion.license (shared through version control, never in " +
+                "a player build) and checked by the editor's server.",
+                MessageType.Info);
+
+            var prop = _serializedSettings.FindProperty(nameof(TryllRuntimeSettings.LingotionFolder));
+            string previousFolder = prop.stringValue ?? string.Empty;
+            EditorGUILayout.BeginHorizontal();
+            string typed = EditorGUILayout.DelayedTextField(
+                new GUIContent("Folder", "Folder inside the storage root for Lingotion voices."),
+                previousFolder);
+            if (GUILayout.Button("Browse", GUILayout.Width(70)))
+                typed = BrowseLingotionFolder(previousFolder) ?? typed;
+            EditorGUILayout.EndHorizontal();
+            string normalized = TryllRuntimeSettings.NormalizeLingotionFolder(typed);
+            if (string.IsNullOrEmpty(normalized))
+            {
+                EditorGUILayout.HelpBox(
+                    "The Lingotion folder must be a relative folder inside the storage root " +
+                    "(not empty, no drive letter, no '..', not under models/).", MessageType.Error);
+            }
+            else
+            {
+                prop.stringValue = normalized;
+            }
+            EditorGUILayout.HelpBox(
+                "Changing the folder does not move voices you already imported: they stay in the " +
+                "old folder, and the Model Manager lists the voices of the new one. Move the folder " +
+                "in Explorer first if you want to keep them.",
+                MessageType.None);
+
+            string savedKey = TryllRuntimeSettings.ReadLingotionLicenceKey();
+            _lingotionKeyDraft ??= savedKey;
+            EditorGUILayout.BeginHorizontal();
+            _lingotionKeyDraft = EditorGUILayout.PasswordField(
+                new GUIContent("Licence Key", "Your Lingotion project licence key."), _lingotionKeyDraft);
+            bool keyChanged = !string.Equals(_lingotionKeyDraft?.Trim() ?? "", savedKey, System.StringComparison.Ordinal);
+            using (new EditorGUI.DisabledScope(!keyChanged))
+            {
+                if (GUILayout.Button("Save", GUILayout.Width(60)))
                 {
-                    Debug.LogError("[Tryll] Storage data folder changed, but the server did not restart: " + launchError);
+                    TryllRuntimeSettings.WriteLingotionLicenceKey(_lingotionKeyDraft);
+                    _lingotionKeyDraft = TryllRuntimeSettings.ReadLingotionLicenceKey();
+                    RelaunchForLingotion("licence key");
                 }
             }
+            EditorGUILayout.EndHorizontal();
+
+            if (!wasEnabled)
+                RelaunchForLingotion("setting");
+            else if (!string.Equals(previousFolder, prop.stringValue ?? "", System.StringComparison.Ordinal))
+                RelaunchForLingotion("folder");
+        }
+
+        /// <summary>
+        /// Folder dialog at the current Lingotion folder (or the storage root). Returns the
+        /// picked folder relative to the storage root, or null when cancelled or invalid
+        /// (an invalid pick is explained in a dialog).
+        /// </summary>
+        private string BrowseLingotionFolder(string current)
+        {
+            if (!(_serializedSettings.targetObject is TryllRuntimeSettings settings))
+                return null;
+            string storageRoot = settings.ResolveStorageRootForRuntime();
+            string start = storageRoot;
+            string normalizedCurrent = TryllRuntimeSettings.NormalizeLingotionFolder(current);
+            if (!string.IsNullOrEmpty(normalizedCurrent)
+                && System.IO.Directory.Exists(System.IO.Path.Combine(storageRoot, normalizedCurrent)))
+                start = System.IO.Path.Combine(storageRoot, normalizedCurrent);
+            try { System.IO.Directory.CreateDirectory(storageRoot); }
+            catch (System.Exception) { /* the dialog opens elsewhere; the check below still applies */ }
+
+            string picked = EditorUtility.OpenFolderPanel("Lingotion folder (inside the storage root)", start, "");
+            if (string.IsNullOrEmpty(picked))
+                return null;
+            if (TryllRuntimeSettings.TryLingotionFolderFromPicked(storageRoot, picked, out string relative, out string error))
+                return relative;
+            TryllEditorPrompts.Notify("Lingotion folder", error, "OK");
+            return null;
+        }
+
+        /// <summary>The server reads the folder and key at start-up: restart a running one.</summary>
+        private void RelaunchForLingotion(string what)
+        {
+            if (!(_serializedSettings.targetObject is TryllRuntimeSettings live))
+                return;
+            _serializedSettings.ApplyModifiedPropertiesWithoutUndo();
+            TryllEditorServerRestart.Restart(live, "Lingotion " + what);
         }
 
         private void DrawUserModelsCatalogPath()

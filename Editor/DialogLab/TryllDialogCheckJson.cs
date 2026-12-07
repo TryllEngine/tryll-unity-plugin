@@ -34,6 +34,7 @@ namespace Tryll.Client.Editor
                 case TryllWordCountCheck c: Kv(sb, "min", c.Min); Kv(sb, "max", c.Max); break;
                 case TryllIntentIsCheck c: Kv(sb, "node", c.Node); Kv(sb, "intent", c.Intent); break;
                 case TryllIntentNotFoundCheck c: Kv(sb, "node", c.Node); break;
+                case TryllIntentUnsureCheck c: Kv(sb, "node", c.Node); break;
                 case TryllAttributeEqualsCheck c: Kv(sb, "node", c.Node); Kv(sb, "name", c.Name); Kv(sb, "value", c.Value); break;
                 case TryllAttributeInRangeCheck c: Kv(sb, "node", c.Node); Kv(sb, "name", c.Name); Kv(sb, "min", c.Min); Kv(sb, "max", c.Max); break;
                 case TryllCallsToolCheck c: Kv(sb, "tool_name", c.ToolName); break;
@@ -67,6 +68,7 @@ namespace Tryll.Client.Editor
                 case TryllWordCountCheck c: c.Min = obj.Get("min").AsInt(0); c.Max = obj.Get("max").AsInt(0); break;
                 case TryllIntentIsCheck c: c.Node = Str(obj, "node"); c.Intent = Str(obj, "intent"); break;
                 case TryllIntentNotFoundCheck c: c.Node = Str(obj, "node"); break;
+                case TryllIntentUnsureCheck c: c.Node = Str(obj, "node"); break;
                 case TryllAttributeEqualsCheck c: c.Node = Str(obj, "node"); c.Name = Str(obj, "name"); c.Value = Str(obj, "value"); break;
                 case TryllAttributeInRangeCheck c:
                     c.Node = Str(obj, "node");

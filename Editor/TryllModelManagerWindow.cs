@@ -63,7 +63,7 @@ namespace Tryll.Client.Editor
         // ── Filter / view state ────────────────────────────────────────────────
 
         private static readonly ModelType[]        AllTypes    = { ModelType.Language, ModelType.Embedding, ModelType.Stt, ModelType.Tts, ModelType.Vad };
-        private static readonly string[]           AllEngines  = { "llama-cpp", "sherpa-onnx", "onnx-runtime" };
+        private static readonly string[]           AllEngines  = { "llama-cpp", "sherpa-onnx", "onnx-runtime", "lingotion" };
         private static readonly TryllModelStatus[] AllStatuses = { TryllModelStatus.Loaded, TryllModelStatus.Downloaded, TryllModelStatus.Local, TryllModelStatus.Incomplete, TryllModelStatus.Absent };
         private static readonly Registration[]     AllRegs     = { Registration.Production, Registration.Experimental, Registration.None };
 
@@ -189,9 +189,17 @@ namespace Tryll.Client.Editor
             EditorPrefs.SetFloat(LayoutPrefix() + "PropsWidth", width);
         }
 
-        // Download progress is event-driven (OnDownloadProgress / OnDownloadComplete);
-        // there is nothing to poll per frame.
-        private void OnEditorUpdate() { }
+        // Download progress is event-driven (OnDownloadProgress / OnDownloadComplete).
+        // The only per-frame check is the Enable Lingotion setting: it is a field read on
+        // the cached settings asset, and polling it catches every way it can change
+        // (Project Settings, Undo, a version-control pull) without a settings event.
+        private void OnEditorUpdate()
+        {
+            bool enabled = TryllRuntimeSettings.Load()?.EnableLingotion ?? false;
+            if (enabled == _lingotionEnabledSeen) return;
+            _lingotionEnabledSeen = enabled;
+            UpdateLingotionButton();
+        }
 
         // ── Connection ─────────────────────────────────────────────────────────
 
@@ -549,11 +557,14 @@ namespace Tryll.Client.Editor
 
             var prevSelected = _selected?.Info.Name;
             _rows = BuildRowsFromWire(models);
+            TryllModelCatalogFile.RememberLiveCapabilities(models);
             ApplyManifest();
+            RegisterImportedLingotionVoices();
             _selected = (prevSelected != null ? _rows.FirstOrDefault(r => r.Info.Name == prevSelected) : null)
                         ?? _rows.FirstOrDefault();
             RefreshStatusChrome();
             RefreshAll();
+            RefreshLingotionStatus(client);
 
             if (!_missingModelsChecked)
             {
@@ -650,6 +661,8 @@ namespace Tryll.Client.Editor
             _statusBar.Bind(pres, pres.Action == TryllStatusActionIntent.Retry
                 ? Connect
                 : null);
+
+            UpdateLingotionButton();
 
             if (_banner != null)
             {
@@ -939,6 +952,13 @@ namespace Tryll.Client.Editor
             downloadAll.style.marginRight = 4;
             downloadAll.tooltip = "Download every not-downloaded model in the current list";
             bar.Add(downloadAll);
+
+            // Shown only when Lingotion is enabled in Project Settings > Tryll Client.
+            _lingotionImport = new Button(OnImportLingotion) { text = "Import Lingotion voice…" };
+            _lingotionImport.style.marginRight = 4;
+            _lingotionImport.style.display = DisplayStyle.None;
+            bar.Add(_lingotionImport);
+            UpdateLingotionButton();
 
             var refresh = new Button(ReloadModels) { text = "Refresh", name = TryllEditorElementNames.Refresh };
             bar.Add(refresh);
@@ -1276,7 +1296,18 @@ namespace Tryll.Client.Editor
                        || m.Info.Status == TryllModelStatus.Loaded;
             var st = SectionBox("Status");
             KV(st, "State", StatusLabel(m.Info.Status));
-            KV(st, "On disk", onDisk ? FmtBytes(m.Info.SizeBytes) : "—");
+            if (m.Info.IsLingotionVoice)
+            {
+                // Own files: what shipping this voice adds when its language already ships.
+                // Needs (at most): its files plus every installed language module of its
+                // languages; an upper bound (LingotionVoiceService::FullBytes).
+                KV(st, "Own files", onDisk ? FmtBytes(m.Info.SizeBytes) : "—");
+                KV(st, "Needs (at most)", onDisk && m.Info.FootprintBytes > 0 ? FmtBytes(m.Info.FootprintBytes) : "—");
+            }
+            else
+            {
+                KV(st, "On disk", onDisk ? FmtBytes(m.Info.SizeBytes) : "—");
+            }
             KV(st, "Location", string.IsNullOrEmpty(m.Info.LocalPath) ? "—" : m.Info.LocalPath);
             if (downloading)
             {
@@ -1287,28 +1318,55 @@ namespace Tryll.Client.Editor
             }
             _propsScroll.Add(st);
 
-            // Build registration
-            var reg = SectionBox("Build registration  (this project)");
-            var seg = new VisualElement();
-            seg.style.flexDirection = FlexDirection.Row;
-            seg.Add(RegButton(m, Registration.None, "Not registered"));
-            seg.Add(RegButton(m, Registration.Experimental, "Experimental"));
-            seg.Add(RegButton(m, Registration.Production, "Production"));
-            reg.Add(seg);
-            var hint = new Label(
-                m.Reg == Registration.Production
-                    ? "Shipped: files are copied into the packaged build and survive the build filter."
-                    : m.Reg == Registration.Experimental
-                        ? "Dev-only: usable in the editor, but stripped from the final build by the packaging filter."
-                        : "Not part of this project; ignored by the build.");
-            hint.style.color = Dim; hint.style.fontSize = 11; hint.style.whiteSpace = WhiteSpace.Normal; hint.style.marginTop = 6;
-            reg.Add(hint);
-            _propsScroll.Add(reg);
+            // Lingotion voices register like any other model; the build copies only the
+            // Production ones out of the Lingotion folder (TryllServerBuildPostprocessor).
+            if (m.Info.IsLingotionVoice)
+            {
+                var ling = SectionBox("Lingotion voice");
+                var lh = new Label(
+                    "Imported from a .lingotion file into the Lingotion folder. Voices of one language " +
+                    "share its language files, which ship once with any Production voice that needs " +
+                    "them: Own files is what this voice adds; Needs (at most) adds its language files, an " +
+                    "upper bound when two versions of a language are installed. Licensed " +
+                    "per game title.");
+                lh.style.color = Dim; lh.style.fontSize = 11; lh.style.whiteSpace = WhiteSpace.Normal;
+                ling.Add(lh);
+                _propsScroll.Add(ling);
+            }
+            {
+                var reg = SectionBox("Build registration  (this project)");
+                var seg = new VisualElement();
+                seg.style.flexDirection = FlexDirection.Row;
+                seg.Add(RegButton(m, Registration.None, "Not registered"));
+                seg.Add(RegButton(m, Registration.Experimental, "Experimental"));
+                seg.Add(RegButton(m, Registration.Production, "Production"));
+                reg.Add(seg);
+                var hint = new Label(
+                    m.Reg == Registration.Production
+                        ? "Shipped: files are copied into the packaged build and survive the build filter."
+                        : m.Reg == Registration.Experimental
+                            ? "Dev-only: usable in the editor, but stripped from the final build by the packaging filter."
+                            : "Not part of this project; ignored by the build.");
+                hint.style.color = Dim; hint.style.fontSize = 11; hint.style.whiteSpace = WhiteSpace.Normal; hint.style.marginTop = 6;
+                reg.Add(hint);
+                _propsScroll.Add(reg);
+            }
+
+            // Lingotion voices run on the CPU only, so there is no placement to choose;
+            // say where they live and roughly how much they take instead.
+            if (m.Info.IsLingotionVoice)
+            {
+                var mem = SectionBox("Memory");
+                var ml = new Label(TryllModelManagerPresentation.LingotionMemoryText(m.Info.FootprintBytes));
+                ml.style.color = Dim; ml.style.fontSize = 11; ml.style.whiteSpace = WhiteSpace.Normal;
+                mem.Add(ml);
+                _propsScroll.Add(mem);
+            }
 
             // Memory placement. Only meaningful for a registered model that this
             // control can actually affect — an unregistered model is never loaded, and
             // a VAD model is not placed at all (see SupportsPlacement).
-            if (m.Reg != Registration.None && SupportsPlacement(m.Type))
+            if (m.Reg != Registration.None && SupportsPlacement(m.Type) && !m.Info.IsLingotionVoice)
             {
                 var place = SectionBox("Memory placement  (this project)");
                 var pseg = new VisualElement();
@@ -1360,7 +1418,8 @@ namespace Tryll.Client.Editor
             }
             else if (onDisk)
             {
-                var del = new Button(() => OnDelete(m)) { text = "Delete files" };
+                var del = new Button(() => OnDelete(m))
+                    { text = m.Info.IsLingotionVoice ? "Delete voice" : "Delete files" };
                 del.style.flexGrow = 1; del.style.marginRight = 4;
                 crow.Add(del);
                 if (m.Info.Status == TryllModelStatus.Loaded)
@@ -1625,9 +1684,13 @@ namespace Tryll.Client.Editor
                 return;
             }
 
-            if (!TryllEditorPrompts.Confirm("Delete model files",
-                $"Delete the downloaded files for \"{m.Info.Name}\"?\n\nThis removes them from disk; the model can be re-downloaded later.",
-                "Delete", "Cancel"))
+            string question = m.Info.IsLingotionVoice
+                ? $"Delete the Lingotion voice \"{m.Info.Name}\"?\n\nIt is removed from the Lingotion folder and " +
+                  "its registration is cleared. Files other voices still use are kept. Import the .lingotion " +
+                  "file again to restore it."
+                : $"Delete the downloaded files for \"{m.Info.Name}\"?\n\nThis removes them from disk; the model can be re-downloaded later.";
+            if (!TryllEditorPrompts.Confirm(m.Info.IsLingotionVoice ? "Delete Lingotion voice" : "Delete model files",
+                question, "Delete", "Cancel"))
                 return;
             _progress.Remove(m.Info.Name);
             using (client.AsEditorCall())
@@ -1638,8 +1701,129 @@ namespace Tryll.Client.Editor
             TryllPlayModeModelGuard.Invalidate();
         }
 
+        // ── Lingotion voices ─────────────────────────────────────────────────
+
+        private Button _lingotionImport;
+        private TryllLingotionStatus _lingotionStatus;
+        private bool _lingotionImporting;
+        private bool _lingotionEnabledSeen;
+        private readonly HashSet<string> _lingotionToRegister = new HashSet<string>();
+
+        private async void RefreshLingotionStatus(TryllClient client)
+        {
+            if (client == null || _lingotionImport == null) return;
+            System.Threading.Tasks.Task<(TryllLingotionStatus, TryllError)> task;
+            using (client.AsEditorCall())
+                task = client.RequestLingotionStatusAsync();
+            var (status, error) = await task;
+            // An older server does not know the request: just keep the button hidden.
+            _lingotionStatus = error.IsOk ? status : default;
+            UpdateLingotionButton();
+        }
+
+        private void UpdateLingotionButton()
+        {
+            if (_lingotionImport == null) return;
+            // Visibility follows the project setting; the server only decides whether
+            // the button works (it restarts with the folder when the setting changes).
+            bool enabledInSettings = TryllRuntimeSettings.Load()?.EnableLingotion ?? false;
+            _lingotionEnabledSeen = enabledInSettings;
+            _lingotionImport.style.display = enabledInSettings ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!enabledInSettings) return;
+
+            var s = _lingotionStatus;
+            bool licenceInvalid = s.Licence == TryllLingotionLicenceStatus.Invalid;
+            _lingotionImport.SetEnabled(s.Available && !licenceInvalid && !_lingotionImporting);
+            _lingotionImport.text = _lingotionImporting ? "Importing…" : "Import Lingotion voice…";
+            _lingotionImport.tooltip =
+                !s.Available
+                    ? (string.IsNullOrEmpty(s.UnavailableReason)
+                        ? "Waiting for the server to start with Lingotion. Press Refresh."
+                        : s.UnavailableReason)
+                : licenceInvalid
+                    ? "Lingotion rejected the licence key. Check it in Project Settings > Tryll Client > Lingotion."
+                    : $"Import a .lingotion file into '{s.Folder}'. Licence: {LingotionLicenceText(s.Licence)}.";
+        }
+
+        private static string LingotionLicenceText(TryllLingotionLicenceStatus status)
+        {
+            switch (status)
+            {
+                case TryllLingotionLicenceStatus.Valid:   return "valid";
+                case TryllLingotionLicenceStatus.Invalid: return "rejected by Lingotion";
+                case TryllLingotionLicenceStatus.Pending: return "checking…";
+                case TryllLingotionLicenceStatus.Unknown: return "could not be checked";
+                default:                                  return "no key set";
+            }
+        }
+
+        private async void OnImportLingotion()
+        {
+            var client = _session?.Client ?? TryllClient.Instance;
+            if (client == null || !client.IsConnected)
+            {
+                _operationalError = "Not connected";
+                RefreshStatusChrome();
+                return;
+            }
+            string path = EditorUtility.OpenFilePanel("Import Lingotion voice", "", "lingotion");
+            if (string.IsNullOrEmpty(path)) return;
+            if (!TryllEditorPrompts.Confirm("Import Lingotion voice",
+                    $"Import \"{System.IO.Path.GetFileName(path)}\" into the Lingotion folder?\n\n" +
+                    "New voices are registered as Experimental: usable in the editor, not shipped. " +
+                    "Register a voice as Production to ship it (an XL voice is over 200 MB). " +
+                    "Lingotion voices are licensed per game title.",
+                    "Import", "Cancel"))
+                return;
+
+            _lingotionImporting = true;
+            UpdateLingotionButton();
+            System.Threading.Tasks.Task<(string[], TryllError)> task;
+            using (client.AsEditorCall())
+                task = client.RequestImportLingotionPackAsync(System.IO.Path.GetFullPath(path));
+            var (added, error) = await task;
+            _lingotionImporting = false;
+            UpdateLingotionButton();
+
+            if (!error.IsOk)
+            {
+                TryllEditorPrompts.Notify("Import Lingotion voice", error.Message, "OK");
+                return;
+            }
+            Debug.Log(added.Length == 0
+                ? $"[Tryll] {System.IO.Path.GetFileName(path)}: every voice in it was already installed."
+                : "[Tryll] Imported Lingotion voice(s): " + string.Join(", ", added));
+            foreach (string name in added)
+                _lingotionToRegister.Add(name);
+            LoadModelsAsync();
+        }
+
+        /// <summary>
+        /// Registers voices imported by this window as Experimental once the list has them
+        /// (registration needs the row's type, languages and engine). A voice that already
+        /// has a registration keeps it.
+        /// </summary>
+        private void RegisterImportedLingotionVoices()
+        {
+            if (_lingotionToRegister.Count == 0) return;
+            foreach (var row in _rows)
+            {
+                if (!_lingotionToRegister.Remove(row.Info.Name)) continue;
+                if (row.Reg == Registration.None)
+                    SetRegistration(row, Registration.Experimental);
+            }
+        }
+
         private void OnDeleteComplete(string modelName, bool success)
         {
+            // A deleted Lingotion voice is gone for good (no download brings it back), so
+            // its registration goes too: a Production entry would only fail the build.
+            if (success)
+            {
+                var row = _rows?.FirstOrDefault(r => r.Info.Name == modelName);
+                if (row != null && row.Info.IsLingotionVoice && row.Reg != Registration.None)
+                    SetRegistration(row, Registration.None);
+            }
             // Re-list so the corrected on-disk status/size is reflected.
             if (success) LoadModelsAsync(); else RefreshAll();
         }

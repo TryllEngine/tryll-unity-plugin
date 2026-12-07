@@ -14,15 +14,18 @@ using UnityEngine;
 namespace Tryll.Client.Editor
 {
     /// <summary>
-    /// The plugin's one event: <c>tryll.server.install</c>, sent after each server install
-    /// attempt. Telemetry is part of the Tryll Runtime Licence and always on, and an install
-    /// needs the licence (<see cref="TryllLicence"/>). It never blocks or fails an install:
-    /// one try, a short timeout, errors swallowed.
-    /// Properties are counts and versions only; no paths, names or project content.
+    /// The plugin's own events. <c>tryll.server.install</c> is sent after each server install
+    /// attempt; <c>tryll.welcome.survey</c> once, when the person answers the Welcome window's
+    /// optional source question (<see cref="TryllWelcomeSurvey"/>). Telemetry is part of the
+    /// Tryll Runtime Licence and always on, and both events need the licence
+    /// (<see cref="TryllLicence"/>). Sending never blocks or fails anything: one try, a short
+    /// timeout, errors swallowed.
+    /// Properties are counts, versions and fixed ids only; no paths, names or project content.
     /// </summary>
     internal static class TryllInstallTelemetry
     {
         internal const string EventName = "tryll.server.install";
+        internal const string SurveyEventName = "tryll.welcome.survey";
         // Same PostHog project and write-only ingest key as the server's sink
         // (tryll/data/server-config.json). An ingest key can only add events.
         internal const string Endpoint = "https://eu.i.posthog.com/capture/";
@@ -44,8 +47,18 @@ namespace Tryll.Client.Editor
 
         /// <summary>Send without waiting. Must be called on the main thread (reads EditorPrefs).</summary>
         internal static void TrySend(Info info)
+            => Send(BuildBody(info, TryllLicence.InstallId, Application.unityVersion, DateTime.UtcNow));
+
+        /// <summary>
+        /// Send the survey answer without waiting. Must be called on the main thread (reads
+        /// EditorPrefs). The caller decides whether to send at all (<see cref="TryllWelcomeSurvey"/>).
+        /// </summary>
+        internal static void TrySendSurvey(string sourceId)
+            => Send(BuildSurveyBody(sourceId, TryllLicence.InstallId, TryllVersionLookup.Client(),
+                Application.unityVersion, DateTime.UtcNow));
+
+        static void Send(string body)
         {
-            string body = BuildBody(info, TryllLicence.InstallId, Application.unityVersion, DateTime.UtcNow);
             var sender = DebugSenderForTests ?? PostAsync;
             _ = SendQuietlyAsync(sender, body);
         }
@@ -76,18 +89,46 @@ namespace Tryll.Client.Editor
                 Pair("engine", "unity"),
                 Pair("engine_version", unityVersion),
             };
-            var sb = new StringBuilder(512);
-            sb.Append("{\"api_key\":").Append(Quote(ProjectKey));
-            sb.Append(",\"event\":").Append(Quote(EventName));
-            sb.Append(",\"distinct_id\":").Append(Quote(distinctId));
-            sb.Append(",\"timestamp\":").Append(Quote(utcNow.ToString("o", CultureInfo.InvariantCulture)));
-            sb.Append(",\"properties\":{\"$process_person_profile\":false");
-            foreach (var p in props)
-                sb.Append(',').Append(Quote(p.Key)).Append(':').Append(Quote(p.Value));
+            var sb = BeginBody(EventName, distinctId, utcNow, props);
             sb.Append(",\"bytes\":").Append(info.Bytes.ToString(CultureInfo.InvariantCulture));
             sb.Append(",\"duration_s\":").Append(Math.Round(info.Seconds, 1).ToString(CultureInfo.InvariantCulture));
             sb.Append("}}");
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Body of <c>tryll.welcome.survey</c>: the chosen source id
+        /// (<see cref="TryllWelcomeSurvey.Sources"/>), this plugin's version and the editor's.
+        /// </summary>
+        internal static string BuildSurveyBody(string sourceId, string distinctId, string pluginVersion,
+            string unityVersion, DateTime utcNow)
+        {
+            var props = new List<KeyValuePair<string, string>>
+            {
+                Pair("source", sourceId),
+                Pair("plugin_version", pluginVersion),
+                Pair("engine", "unity"),
+                Pair("engine_version", unityVersion),
+            };
+            return BeginBody(SurveyEventName, distinctId, utcNow, props).Append("}}").ToString();
+        }
+
+        /// <summary>
+        /// The envelope every event shares, up to and including its string properties; the
+        /// caller appends any number properties and closes both objects.
+        /// </summary>
+        static StringBuilder BeginBody(string eventName, string distinctId, DateTime utcNow,
+            List<KeyValuePair<string, string>> props)
+        {
+            var sb = new StringBuilder(512);
+            sb.Append("{\"api_key\":").Append(Quote(ProjectKey));
+            sb.Append(",\"event\":").Append(Quote(eventName));
+            sb.Append(",\"distinct_id\":").Append(Quote(distinctId ?? ""));
+            sb.Append(",\"timestamp\":").Append(Quote(utcNow.ToString("o", CultureInfo.InvariantCulture)));
+            sb.Append(",\"properties\":{\"$process_person_profile\":false");
+            foreach (var p in props)
+                sb.Append(',').Append(Quote(p.Key)).Append(':').Append(Quote(p.Value));
+            return sb;
         }
 
         static KeyValuePair<string, string> Pair(string key, string value)

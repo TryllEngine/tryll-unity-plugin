@@ -13,7 +13,7 @@ using Tryll.Client;
 namespace Tryll.Client.Editor
 {
     /// <summary>
-    /// Fails a Windows Standalone player build when any <see cref="TryllWorkflowAsset"/>
+    /// Fails a Windows or macOS Standalone player build when any <see cref="TryllWorkflowAsset"/>
     /// or <see cref="TryllVoiceProfile"/> references a model that is not marked <see cref="TryllModelRegistration.Production"/>
     /// (so it would not be staged by <see cref="TryllServerBuildPostprocessor"/>), or when
     /// an STT reference is present without a Production VAD companion, or when a
@@ -28,8 +28,12 @@ namespace Tryll.Client.Editor
         public void OnPreprocessBuild(BuildReport report)
         {
             var platform = report.summary.platform;
-            if (platform != BuildTarget.StandaloneWindows64 && platform != BuildTarget.StandaloneWindows)
+            if (!TryllPlayerBuildPlatform.IsTryllPlayerTarget(platform))
                 return;
+            if (TryllPlayerBuildPlatform.SkipsCrossOsBuildWithoutServer(platform, logWarning: true))
+                return;
+            // First Tryll hook: fail cross-OS, Intel/universal Mac and Xcode-project builds now.
+            TryllPlayerBuildPlatform.FailIfUnsupported(platform, report.summary.outputPath);
 
             LogMultiManifestIfNeeded();
 

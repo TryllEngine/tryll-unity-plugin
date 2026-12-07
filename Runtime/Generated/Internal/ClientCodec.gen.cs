@@ -12,7 +12,7 @@ using Tryll;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_ClientCodec_gen {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -31,13 +31,15 @@ namespace Tryll.Client.Internal
         }
 
         // ── Generated encoders: non-manual Request + FireAndForget messages ───
-        internal static byte[] BuildCreateSessionRequest(ulong request_id, string game_name, string locale, SessionModelConfigT model_config)
+        internal static byte[] BuildCreateSessionRequest(ulong request_id, string game_name, string locale, SessionModelConfigT model_config, string client_runtime, string client_platform)
         {
             var fbb = new FlatBufferBuilder(256);
             var game_name_off = !string.IsNullOrEmpty(game_name) ? fbb.CreateString(game_name) : default(StringOffset);
             var locale_off = !string.IsNullOrEmpty(locale) ? fbb.CreateString(locale) : default(StringOffset);
             var model_config_off = SessionModelConfig.Pack(fbb, model_config);
-            var body = CreateSessionRequest.CreateCreateSessionRequest(fbb, request_id, game_name_off, locale_off, model_config_off);
+            var client_runtime_off = !string.IsNullOrEmpty(client_runtime) ? fbb.CreateString(client_runtime) : default(StringOffset);
+            var client_platform_off = !string.IsNullOrEmpty(client_platform) ? fbb.CreateString(client_platform) : default(StringOffset);
+            var body = CreateSessionRequest.CreateCreateSessionRequest(fbb, request_id, game_name_off, locale_off, model_config_off, client_runtime_off, client_platform_off);
             return WrapMessage(fbb, body, MessageBody.CreateSessionRequest);
         }
 
@@ -427,6 +429,21 @@ namespace Tryll.Client.Internal
             var mode_off = !string.IsNullOrEmpty(mode) ? fbb.CreateString(mode) : default(StringOffset);
             var body = SetAgentDeliveryModeRequest.CreateSetAgentDeliveryModeRequest(fbb, request_id, agent_id, mode_off, intensity);
             return WrapMessage(fbb, body, MessageBody.SetAgentDeliveryModeRequest);
+        }
+
+        internal static byte[] BuildImportLingotionPackRequest(ulong request_id, string pack_path)
+        {
+            var fbb = new FlatBufferBuilder(256);
+            var pack_path_off = !string.IsNullOrEmpty(pack_path) ? fbb.CreateString(pack_path) : default(StringOffset);
+            var body = ImportLingotionPackRequest.CreateImportLingotionPackRequest(fbb, request_id, pack_path_off);
+            return WrapMessage(fbb, body, MessageBody.ImportLingotionPackRequest);
+        }
+
+        internal static byte[] BuildGetLingotionStatusRequest(ulong request_id)
+        {
+            var fbb = new FlatBufferBuilder(256);
+            var body = GetLingotionStatusRequest.CreateGetLingotionStatusRequest(fbb, request_id);
+            return WrapMessage(fbb, body, MessageBody.GetLingotionStatusRequest);
         }
 
     }

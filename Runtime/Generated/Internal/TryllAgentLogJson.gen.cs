@@ -14,7 +14,7 @@ using Tryll;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllAgentLogJson_gen {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -346,6 +346,18 @@ namespace Tryll.Client.Internal
                     break;
                 case MessageBody.SetAgentDeliveryModeRequest:
                     Write_Tryll_SetAgentDeliveryModeRequest(w, msg.BodyAsSetAgentDeliveryModeRequest(), bodyPos, bb, "", map);
+                    break;
+                case MessageBody.ImportLingotionPackRequest:
+                    Write_Tryll_ImportLingotionPackRequest(w, msg.BodyAsImportLingotionPackRequest(), bodyPos, bb, "", map);
+                    break;
+                case MessageBody.ImportLingotionPackResponse:
+                    Write_Tryll_ImportLingotionPackResponse(w, msg.BodyAsImportLingotionPackResponse(), bodyPos, bb, "", map);
+                    break;
+                case MessageBody.GetLingotionStatusRequest:
+                    Write_Tryll_GetLingotionStatusRequest(w, msg.BodyAsGetLingotionStatusRequest(), bodyPos, bb, "", map);
+                    break;
+                case MessageBody.GetLingotionStatusResponse:
+                    Write_Tryll_GetLingotionStatusResponse(w, msg.BodyAsGetLingotionStatusResponse(), bodyPos, bb, "", map);
                     break;
                 default:
                     w.BeginObject();
@@ -1034,6 +1046,30 @@ namespace Tryll.Client.Internal
                     agentId = (ulong)row.AgentId;
                     break;
                 }
+                case MessageBody.ImportLingotionPackRequest:
+                {
+                    var row = msg.BodyAsImportLingotionPackRequest();
+                    requestId = (ulong)row.RequestId;
+                    break;
+                }
+                case MessageBody.ImportLingotionPackResponse:
+                {
+                    var row = msg.BodyAsImportLingotionPackResponse();
+                    requestId = (ulong)row.RequestId;
+                    break;
+                }
+                case MessageBody.GetLingotionStatusRequest:
+                {
+                    var row = msg.BodyAsGetLingotionStatusRequest();
+                    requestId = (ulong)row.RequestId;
+                    break;
+                }
+                case MessageBody.GetLingotionStatusResponse:
+                {
+                    var row = msg.BodyAsGetLingotionStatusResponse();
+                    requestId = (ulong)row.RequestId;
+                    break;
+                }
             }
         }
 
@@ -1533,6 +1569,16 @@ namespace Tryll.Client.Internal
                 var childPos = TryllFbNav.Child(bb, pos, 10);
                 Write_Tryll_SessionModelConfig(w, t.ModelConfig.Value, childPos, bb, prefix + "model_config.", omitted);
             }
+            if (t.ClientRuntime != null)
+            {
+                w.Key("client_runtime");
+                w.String(t.ClientRuntime);
+            }
+            if (t.ClientPlatform != null)
+            {
+                w.Key("client_platform");
+                w.String(t.ClientPlatform);
+            }
             w.EndObject();
         }
 
@@ -1739,6 +1785,15 @@ namespace Tryll.Client.Internal
             w.Float(t.Expressiveness);
             w.Key("speed_scale");
             w.Float(t.SpeedScale);
+            if (t.Emotion != null)
+            {
+                w.Key("emotion");
+                w.String(t.Emotion);
+            }
+            w.Key("loudness_scale");
+            w.Float(t.LoudnessScale);
+            w.Key("sentence_gap_ms");
+            w.Float(t.SentenceGapMs);
             w.EndObject();
         }
 
@@ -2195,6 +2250,41 @@ namespace Tryll.Client.Internal
             w.EndObject();
         }
 
+        private static void Write_Tryll_GetLingotionStatusRequest(TryllJsonWriter w, Tryll.GetLingotionStatusRequest t, int pos, ByteBuffer bb, string prefix, Dictionary<string, TryllOmittedField> omitted)
+        {
+            w.BeginObject();
+            w.Key("request_id");
+            w.UInt64(t.RequestId);
+            w.EndObject();
+        }
+
+        private static void Write_Tryll_GetLingotionStatusResponse(TryllJsonWriter w, Tryll.GetLingotionStatusResponse t, int pos, ByteBuffer bb, string prefix, Dictionary<string, TryllOmittedField> omitted)
+        {
+            w.BeginObject();
+            w.Key("request_id");
+            w.UInt64(t.RequestId);
+            w.Key("enabled");
+            w.Bool(t.Enabled);
+            w.Key("available");
+            w.Bool(t.Available);
+            if (t.UnavailableReason != null)
+            {
+                w.Key("unavailable_reason");
+                w.String(t.UnavailableReason);
+            }
+            if (t.Folder != null)
+            {
+                w.Key("folder");
+                w.String(t.Folder);
+            }
+            w.Key("licence");
+            if (Enum.IsDefined(typeof(Tryll.LingotionLicenceStatus), t.Licence)) w.String(t.Licence.ToString());
+            else w.Int64(Convert.ToInt64(t.Licence));
+            w.Key("voice_count");
+            w.UInt64(t.VoiceCount);
+            w.EndObject();
+        }
+
         private static void Write_Tryll_GetMemoryConsumptionRequest(TryllJsonWriter w, Tryll.GetMemoryConsumptionRequest t, int pos, ByteBuffer bb, string prefix, Dictionary<string, TryllOmittedField> omitted)
         {
             w.BeginObject();
@@ -2285,6 +2375,37 @@ namespace Tryll.Client.Internal
                 for (int i = 0; i < t.WarningsLength; i++)
                 {
                     w.String(t.Warnings(i) ?? "");
+                }
+                w.EndArray();
+            }
+            w.EndObject();
+        }
+
+        private static void Write_Tryll_ImportLingotionPackRequest(TryllJsonWriter w, Tryll.ImportLingotionPackRequest t, int pos, ByteBuffer bb, string prefix, Dictionary<string, TryllOmittedField> omitted)
+        {
+            w.BeginObject();
+            w.Key("request_id");
+            w.UInt64(t.RequestId);
+            if (t.PackPath != null)
+            {
+                w.Key("pack_path");
+                w.String(t.PackPath);
+            }
+            w.EndObject();
+        }
+
+        private static void Write_Tryll_ImportLingotionPackResponse(TryllJsonWriter w, Tryll.ImportLingotionPackResponse t, int pos, ByteBuffer bb, string prefix, Dictionary<string, TryllOmittedField> omitted)
+        {
+            w.BeginObject();
+            w.Key("request_id");
+            w.UInt64(t.RequestId);
+            if (TryllFbNav.Present(bb, pos, 6))
+            {
+                w.Key("added_models");
+                w.BeginArray();
+                for (int i = 0; i < t.AddedModelsLength; i++)
+                {
+                    w.String(t.AddedModels(i) ?? "");
                 }
                 w.EndArray();
             }
@@ -2824,6 +2945,13 @@ namespace Tryll.Client.Internal
                 var childPos = TryllFbNav.Child(bb, pos, 34);
                 Write_Tryll_TtsCapabilitiesInfo(w, t.TtsCapabilities.Value, childPos, bb, prefix + "tts_capabilities.", omitted);
             }
+            if (t.Provider != null)
+            {
+                w.Key("provider");
+                w.String(t.Provider);
+            }
+            w.Key("footprint_bytes");
+            w.UInt64(t.FootprintBytes);
             w.EndObject();
         }
 
@@ -3602,6 +3730,23 @@ namespace Tryll.Client.Internal
             w.EndObject();
         }
 
+        private static void Write_Tryll_NodeParams_ClassifyIntentClassThreshold(TryllJsonWriter w, Tryll.NodeParams.ClassifyIntentClassThreshold t, int pos, ByteBuffer bb, string prefix, Dictionary<string, TryllOmittedField> omitted)
+        {
+            w.BeginObject();
+            if (t.Name != null)
+            {
+                w.Key("name");
+                w.String(t.Name);
+            }
+            w.Key("threshold");
+            w.Float(t.Threshold);
+            w.Key("margin");
+            w.Float(t.Margin);
+            w.Key("probability_margin");
+            w.Float(t.ProbabilityMargin);
+            w.EndObject();
+        }
+
         private static void Write_Tryll_NodeParams_ClassifyIntentEntry(TryllJsonWriter w, Tryll.NodeParams.ClassifyIntentEntry t, int pos, ByteBuffer bb, string prefix, Dictionary<string, TryllOmittedField> omitted)
         {
             w.BeginObject();
@@ -3738,6 +3883,44 @@ namespace Tryll.Client.Internal
                 w.Key("not_found_exit");
                 w.String(t.NotFoundExit);
             }
+            w.Key("match_mode");
+            if (Enum.IsDefined(typeof(Tryll.IntentMatchMode), t.MatchMode)) w.String(t.MatchMode.ToString());
+            else w.Int64(Convert.ToInt64(t.MatchMode));
+            w.Key("margin");
+            w.Float(t.Margin);
+            w.Key("per_class_thresholds");
+            w.Bool(t.PerClassThresholds);
+            if (t.ClassField != null)
+            {
+                w.Key("class_field");
+                w.String(t.ClassField);
+            }
+            if (TryllFbNav.Present(bb, pos, 30))
+            {
+                w.Key("class_thresholds");
+                w.BeginArray();
+                for (int i = 0; i < t.ClassThresholdsLength; i++)
+                {
+                    var elem = t.ClassThresholds(i).Value;
+                    var rel = TryllFbNav.Field(bb, pos, 30);
+                    var vec = TryllFbNav.Indirect(bb, pos + rel);
+                    var elemPos = TryllFbNav.Indirect(bb, vec + 4 + i * 4);
+                    Write_Tryll_NodeParams_ClassifyIntentClassThreshold(w, elem, elemPos, bb, prefix + "class_thresholds.", omitted);
+                }
+                w.EndArray();
+            }
+            if (t.UnsureExit != null)
+            {
+                w.Key("unsure_exit");
+                w.String(t.UnsureExit);
+            }
+            if (t.GateFilter != null)
+            {
+                w.Key("gate_filter");
+                w.String(t.GateFilter);
+            }
+            w.Key("probability_margin");
+            w.Float(t.ProbabilityMargin);
             w.EndObject();
         }
 
@@ -5298,6 +5481,38 @@ namespace Tryll.Client.Internal
             w.Bool(t.Expressiveness);
             w.Key("num_speakers");
             w.Int64(t.NumSpeakers);
+            w.Key("loudness");
+            w.Bool(t.Loudness);
+            if (TryllFbNav.Present(bb, pos, 24))
+            {
+                w.Key("emotions");
+                w.BeginArray();
+                for (int i = 0; i < t.EmotionsLength; i++)
+                {
+                    var elem = t.Emotions(i).Value;
+                    var rel = TryllFbNav.Field(bb, pos, 24);
+                    var vec = TryllFbNav.Indirect(bb, pos + rel);
+                    var elemPos = TryllFbNav.Indirect(bb, vec + 4 + i * 4);
+                    Write_Tryll_TtsEmotionInfo(w, elem, elemPos, bb, prefix + "emotions.", omitted);
+                }
+                w.EndArray();
+            }
+            w.EndObject();
+        }
+
+        private static void Write_Tryll_TtsEmotionInfo(TryllJsonWriter w, Tryll.TtsEmotionInfo t, int pos, ByteBuffer bb, string prefix, Dictionary<string, TryllOmittedField> omitted)
+        {
+            w.BeginObject();
+            if (t.Name != null)
+            {
+                w.Key("name");
+                w.String(t.Name);
+            }
+            if (t.Guide != null)
+            {
+                w.Key("guide");
+                w.String(t.Guide);
+            }
             w.EndObject();
         }
 
@@ -5633,6 +5848,10 @@ namespace Tryll.Client.Internal
                 w.Key("default_delivery_mode");
                 w.String(t.DefaultDeliveryMode);
             }
+            w.Key("loudness");
+            w.Float(t.Loudness);
+            w.Key("sentence_gap_ms");
+            w.Float(t.SentenceGapMs);
             w.EndObject();
         }
 
@@ -6757,7 +6976,7 @@ namespace Tryll.Client.Internal
                         {
                             Name = "game_name",
                             Kind = "string",
-                            Doc = "Identifies the integration (e.g. \"test-chat\", \"qa-and-eval\", \"<partner-game>\"). Used for telemetry grouping.  Nullable — omitting it is valid for backward compatibility; the server will default to \"unknown\" when telemetry is enabled.",
+                            Doc = "Identifies the integration (e.g. \"test-chat\", \"qa-and-eval\", \"<partner-game>\"). Logs and the dev monitor only — not a PostHog property. Nullable; the server defaults an empty value to the launcher project name, then \"unknown\".",
                             DefaultText = "null",
                             EnumNames = null,
                             Log = "",
@@ -6789,6 +7008,32 @@ namespace Tryll.Client.Internal
                             Log = "",
                             Hint = "",
                             TypeName = "SessionModelConfig",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "client_runtime",
+                            Kind = "string",
+                            Doc = "Which SDK opened this session: \"unity\", \"unreal\", \"cpp\", or \"python\". Empty or omitted stays \"unknown\". Any other token is stored as \"other\". Filled by the SDK, not by game code. This is not the process that started the server.",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "client_platform",
+                            Kind = "string",
+                            Doc = "OS the connecting client is running on: \"windows\", \"macos\", \"linux\", \"android\", \"ios\", \"tvos\", or \"webgl\". Empty or omitted stays \"unknown\". Any other token is stored as \"other\". The editor reports its host OS, not the selected build target.",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
                             ElementKind = "",
                             ElementType = "",
                         },
@@ -7336,6 +7581,45 @@ namespace Tryll.Client.Internal
                             Kind = "scalar",
                             Doc = "Multiplies the profile speed while the mode is active, 0.5-2.0. Ignored (must stay 1.0) on models without speed control.",
                             DefaultText = "1",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "emotion",
+                            Kind = "string",
+                            Doc = "Lingotion: one of the voice's emotions (TtsCapabilitiesInfo.emotions, e.g. \"Rage\", \"Grief\"). Intensity below 1 mixes it with the voice's neutral emotion. Empty = neutral delivery.",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "loudness_scale",
+                            Kind = "scalar",
+                            Doc = "Multiplies the profile loudness while the mode is active, 0.5-2.0. Ignored (must stay 1.0) on models without loudness control.",
+                            DefaultText = "1",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "sentence_gap_ms",
+                            Kind = "scalar",
+                            Doc = "Least silence between two sentences while the mode is active, in ms at speed 1.0, 0-2000. Negative = use the profile's sentence_gap_ms.",
+                            DefaultText = "-1",
                             EnumNames = null,
                             Log = "",
                             Hint = "",
@@ -8725,6 +9009,140 @@ namespace Tryll.Client.Internal
                 }
             },
             {
+                "GetLingotionStatusRequest",
+                new TryllLogTable
+                {
+                    Name = "GetLingotionStatusRequest",
+                    Label = "",
+                    Coalesce = "",
+                    CoalesceField = "",
+                    HasNodeName = false,
+                    HasIsDelta = false,
+                    Fields = new TryllLogField[]
+                    {
+                        new TryllLogField
+                        {
+                            Name = "request_id",
+                            Kind = "scalar",
+                            Doc = "",
+                            DefaultText = "0",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "hidden",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                    },
+                }
+            },
+            {
+                "GetLingotionStatusResponse",
+                new TryllLogTable
+                {
+                    Name = "GetLingotionStatusResponse",
+                    Label = "",
+                    Coalesce = "",
+                    CoalesceField = "",
+                    HasNodeName = false,
+                    HasIsDelta = false,
+                    Fields = new TryllLogField[]
+                    {
+                        new TryllLogField
+                        {
+                            Name = "request_id",
+                            Kind = "scalar",
+                            Doc = "",
+                            DefaultText = "0",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "hidden",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "enabled",
+                            Kind = "scalar",
+                            Doc = "",
+                            DefaultText = "false",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "available",
+                            Kind = "scalar",
+                            Doc = "",
+                            DefaultText = "false",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "unavailable_reason",
+                            Kind = "string",
+                            Doc = "",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "folder",
+                            Kind = "string",
+                            Doc = "",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "licence",
+                            Kind = "enum",
+                            Doc = "",
+                            DefaultText = "NotSet",
+                            EnumNames = new string[] { "NotSet", "Pending", "Valid", "Invalid", "Unknown" },
+                            Log = "",
+                            Hint = "",
+                            TypeName = "LingotionLicenceStatus",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "voice_count",
+                            Kind = "scalar",
+                            Doc = "",
+                            DefaultText = "0",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                    },
+                }
+            },
+            {
                 "GetMemoryConsumptionRequest",
                 new TryllLogTable
                 {
@@ -8955,6 +9373,88 @@ namespace Tryll.Client.Internal
                         new TryllLogField
                         {
                             Name = "warnings",
+                            Kind = "vector",
+                            Doc = "",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "string",
+                            ElementType = "",
+                        },
+                    },
+                }
+            },
+            {
+                "ImportLingotionPackRequest",
+                new TryllLogTable
+                {
+                    Name = "ImportLingotionPackRequest",
+                    Label = "",
+                    Coalesce = "",
+                    CoalesceField = "",
+                    HasNodeName = false,
+                    HasIsDelta = false,
+                    Fields = new TryllLogField[]
+                    {
+                        new TryllLogField
+                        {
+                            Name = "request_id",
+                            Kind = "scalar",
+                            Doc = "",
+                            DefaultText = "0",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "hidden",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "pack_path",
+                            Kind = "string",
+                            Doc = "",
+                            DefaultText = "",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                    },
+                }
+            },
+            {
+                "ImportLingotionPackResponse",
+                new TryllLogTable
+                {
+                    Name = "ImportLingotionPackResponse",
+                    Label = "",
+                    Coalesce = "",
+                    CoalesceField = "",
+                    HasNodeName = false,
+                    HasIsDelta = false,
+                    Fields = new TryllLogField[]
+                    {
+                        new TryllLogField
+                        {
+                            Name = "request_id",
+                            Kind = "scalar",
+                            Doc = "",
+                            DefaultText = "0",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "hidden",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "added_models",
                             Kind = "vector",
                             Doc = "",
                             DefaultText = "null",
@@ -9509,7 +10009,7 @@ namespace Tryll.Client.Internal
                         {
                             Name = "backend",
                             Kind = "string",
-                            Doc = "Backend that served the load: \"vulkan\" | \"cuda\" | \"rocm\" | \"cpu\" for llama.cpp, or the ONNX Runtime provider for Sherpa. Read-only — a client never chooses this. Which GPU API is available is a host decision: it is process-wide and one-shot for llama.cpp and compile-time for Sherpa. Empty when the load did not resolve a backend.",
+                            Doc = "Backend that served the load: \"vulkan\" | \"cuda\" | \"rocm\" | \"metal\" | \"cpu\" for llama.cpp, or the ONNX Runtime provider for Sherpa. Read-only — a client never chooses this. Which GPU API is available is a host decision: it is process-wide and one-shot for llama.cpp and compile-time for Sherpa. Empty when the load did not resolve a backend.",
                             DefaultText = "null",
                             EnumNames = null,
                             Log = "",
@@ -10573,6 +11073,32 @@ namespace Tryll.Client.Internal
                             Log = "",
                             Hint = "",
                             TypeName = "TtsCapabilitiesInfo",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "provider",
+                            Kind = "string",
+                            Doc = "",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "footprint_bytes",
+                            Kind = "scalar",
+                            Doc = "",
+                            DefaultText = "0",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
                             ElementKind = "",
                             ElementType = "",
                         },
@@ -12705,6 +13231,73 @@ namespace Tryll.Client.Internal
                 }
             },
             {
+                "ClassifyIntentClassThreshold",
+                new TryllLogTable
+                {
+                    Name = "ClassifyIntentClassThreshold",
+                    Label = "",
+                    Coalesce = "",
+                    CoalesceField = "",
+                    HasNodeName = false,
+                    HasIsDelta = false,
+                    Fields = new TryllLogField[]
+                    {
+                        new TryllLogField
+                        {
+                            Name = "name",
+                            Kind = "string",
+                            Doc = "Class name, as written in the metadata field named by Class Field.",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "threshold",
+                            Kind = "scalar",
+                            Doc = "Max cosine distance for this class (0 = identical, 2 = opposite).",
+                            DefaultText = "0.25",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "margin",
+                            Kind = "scalar",
+                            Doc = "How far the runner-up must trail. 0 = a near-tie still counts as Found.",
+                            DefaultText = "0",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "probability_margin",
+                            Kind = "scalar",
+                            Doc = "LinearHead only: how far the runner-up's probability must trail for this class. Negative = the node's Probability Margin. 0 = a near-tie still counts as Found.",
+                            DefaultText = "-1",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                    },
+                }
+            },
+            {
                 "ClassifyIntentEntry",
                 new TryllLogTable
                 {
@@ -13090,6 +13683,110 @@ namespace Tryll.Client.Internal
                             Kind = "string",
                             Doc = "Node to run when no example is close enough. Empty = end the turn.",
                             DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "match_mode",
+                            Kind = "enum",
+                            Doc = "Nearest Example scores the closest phrasing. Label Centroid scores the centre of the label's phrasings. Linear Head ranks labels by a classifier trained on all phrasings at bake time; Probability Margin decides Unsure.",
+                            DefaultText = "NearestExample",
+                            EnumNames = new string[] { "NearestExample", "LabelCentroid", "LinearHead" },
+                            Log = "",
+                            Hint = "",
+                            TypeName = "IntentMatchMode",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "margin",
+                            Kind = "scalar",
+                            Doc = "How far the next-best label must trail the winner. 0 (the default) never takes the Unsure exit, so existing graphs route exactly as before.",
+                            DefaultText = "0",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "per_class_thresholds",
+                            Kind = "scalar",
+                            Doc = "When on, each label's class (Class Field) may supply its own threshold and margin. A class with no entry uses the node's Threshold and Margin. Turn this on when some intents are costlier to get wrong than others.",
+                            DefaultText = "false",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "class_field",
+                            Kind = "string",
+                            Doc = "Metadata field that names each example's class. Required while Per-class Thresholds is on. Every example of one label must agree.",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "class_thresholds",
+                            Kind = "vector",
+                            Doc = "Threshold, margin and probability margin for the classes that should not use the node's.",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "ClassifyIntentClassThreshold",
+                            ElementKind = "table",
+                            ElementType = "ClassifyIntentClassThreshold",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "unsure_exit",
+                            Kind = "string",
+                            Doc = "Node to run when the best label is close enough but the runner-up is too close to call. Empty = end the turn. The event still carries the best label, with not_found_reason \"below_margin\".",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "gate_filter",
+                            Kind = "string",
+                            Doc = "Checked on the winning label's nearest example, after the threshold and before the margin. A failing label is Not Found with reason \"gated\", and the runner-up does not take its place. Empty = no gate.",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "probability_margin",
+                            Kind = "scalar",
+                            Doc = "Linear Head only: how far the winner's probability must lead the runner-up's (0-1). Less = Unsure. Margin is not used in that mode. A class threshold entry can set its own.",
+                            DefaultText = "0.25",
                             EnumNames = null,
                             Log = "",
                             Hint = "",
@@ -17272,6 +17969,73 @@ namespace Tryll.Client.Internal
                             ElementKind = "",
                             ElementType = "",
                         },
+                        new TryllLogField
+                        {
+                            Name = "loudness",
+                            Kind = "scalar",
+                            Doc = "Accepts VoiceProfile.loudness / DeliveryMode.loudness_scale (Lingotion).",
+                            DefaultText = "false",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "emotions",
+                            Kind = "vector",
+                            Doc = "Named emotions a delivery mode may set (DeliveryMode.emotion). Empty when the model has no emotion control.",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "TtsEmotionInfo",
+                            ElementKind = "table",
+                            ElementType = "TtsEmotionInfo",
+                        },
+                    },
+                }
+            },
+            {
+                "TtsEmotionInfo",
+                new TryllLogTable
+                {
+                    Name = "TtsEmotionInfo",
+                    Label = "",
+                    Coalesce = "",
+                    CoalesceField = "",
+                    HasNodeName = false,
+                    HasIsDelta = false,
+                    Fields = new TryllLogField[]
+                    {
+                        new TryllLogField
+                        {
+                            Name = "name",
+                            Kind = "string",
+                            Doc = "",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "guide",
+                            Kind = "string",
+                            Doc = "",
+                            DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
                     },
                 }
             },
@@ -18049,6 +18813,32 @@ namespace Tryll.Client.Internal
                             Kind = "string",
                             Doc = "Mode active after the voice is set. Empty = \"neutral\".",
                             DefaultText = "null",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "loudness",
+                            Kind = "scalar",
+                            Doc = "Output volume multiplier. 1.0 = native. Must stay 1.0 on models without loudness control (every family except Lingotion).",
+                            DefaultText = "1",
+                            EnumNames = null,
+                            Log = "",
+                            Hint = "",
+                            TypeName = "",
+                            ElementKind = "",
+                            ElementType = "",
+                        },
+                        new TryllLogField
+                        {
+                            Name = "sentence_gap_ms",
+                            Kind = "scalar",
+                            Doc = "Least silence between two sentences, in ms at speed 1.0, 0-2000. The server measures the silence a sentence already ends with and adds only the rest; nothing after a turn's last sentence. Divided by the effective speed (speed x the mode's speed_scale). 0 = no padding. All families.",
+                            DefaultText = "400",
                             EnumNames = null,
                             Log = "",
                             Hint = "",

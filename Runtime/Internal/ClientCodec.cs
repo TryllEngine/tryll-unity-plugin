@@ -417,6 +417,8 @@ namespace Tryll.Client.Internal
                     Languages       = mv.Languages == null ? Array.Empty<string>() : mv.Languages.ToArray(),
                     LocalPath       = mv.LocalPath,
                     Dependencies    = DecodeDependencies(mv),
+                    Provider        = mv.Provider ?? string.Empty,
+                    FootprintBytes  = (long)mv.FootprintBytes,
                 };
                 if (mv.TtsCapabilities != null)
                 {
@@ -504,6 +506,18 @@ namespace Tryll.Client.Internal
                     };
                 }
             }
+            var emotions = caps.Emotions == null
+                ? Array.Empty<Tryll.Client.TryllTtsEmotion>()
+                : new Tryll.Client.TryllTtsEmotion[caps.Emotions.Count];
+            if (caps.Emotions != null)
+            {
+                for (int i = 0; i < caps.Emotions.Count; i++)
+                {
+                    var ev = caps.Emotions[i];
+                    if (ev == null) continue;
+                    emotions[i] = new Tryll.Client.TryllTtsEmotion { Name = ev.Name, Guide = ev.Guide };
+                }
+            }
             return new Tryll.Client.TryllTtsCapabilities
             {
                 VoiceDescription    = caps.VoiceDescription,
@@ -515,6 +529,8 @@ namespace Tryll.Client.Internal
                 NumSpeakers         = caps.NumSpeakers,
                 VoicePresets        = presets,
                 InlineTags          = tags,
+                Loudness            = caps.Loudness,
+                Emotions            = emotions,
             };
         }
 
@@ -568,6 +584,13 @@ namespace Tryll.Client.Internal
                     Verification = tv.Verification,
                 };
             }
+            var emotions = new TryllTtsEmotion[caps.EmotionsLength];
+            for (int i = 0; i < caps.EmotionsLength; i++)
+            {
+                var e = caps.Emotions(i);
+                if (e == null) continue;
+                emotions[i] = new TryllTtsEmotion { Name = e.Value.Name, Guide = e.Value.Guide };
+            }
             return new TryllTtsCapabilities
             {
                 VoiceDescription     = caps.VoiceDescription,
@@ -579,6 +602,8 @@ namespace Tryll.Client.Internal
                 NumSpeakers          = caps.NumSpeakers,
                 VoicePresets         = presets,
                 InlineTags           = tags,
+                Loudness             = caps.Loudness,
+                Emotions             = emotions,
             };
         }
 

@@ -85,14 +85,75 @@ namespace Tryll.Client.Editor
         /// <summary>
         /// Catalog TTS capabilities of <paramref name="modelName"/> (first variant that declares
         /// them). False when the catalog is unavailable or the model declares none — callers
-        /// must then treat every field as possibly supported.
+        /// must then treat every field as possibly supported. Lingotion voices are in no
+        /// catalog file (the server registers them from the Lingotion folder), so their
+        /// fixed capabilities come from <see cref="LingotionTtsCapabilities"/>.
         /// </summary>
         public static bool TryGetTtsCapabilities(string modelName, out TryllTtsCapabilities caps)
         {
-            Refresh();
             caps = default;
-            if (string.IsNullOrEmpty(modelName) || s_TtsCapsByName == null) return false;
+            if (string.IsNullOrEmpty(modelName)) return false;
+            if (TryllWorkflowModelRefs.IsLingotionVoiceName(modelName))
+            {
+                caps = s_LiveLingotionCaps.TryGetValue(modelName, out var live)
+                    ? live : LingotionTtsCapabilities;
+                return true;
+            }
+            Refresh();
+            if (s_TtsCapsByName == null) return false;
             return s_TtsCapsByName.TryGetValue(modelName, out caps);
+        }
+
+        /// <summary>
+        /// Lingotion's 33 emotions, the set every voice ships with so far. The offline
+        /// fallback for the emotion picker; the server's list for each voice (with a guide
+        /// per emotion) replaces it once the Model Manager has listed models
+        /// (<see cref="RememberLiveCapabilities"/>), and the server checks the name either way.
+        /// </summary>
+        public static readonly string[] LingotionEmotionNames =
+        {
+            "Ecstasy", "Admiration", "Terror", "Amazement", "Grief", "Loathing", "Rage",
+            "Vigilance", "Joy", "Trust", "Fear", "Surprise", "Sadness", "Disgust", "Anger",
+            "Anticipation", "Serenity", "Acceptance", "Apprehension", "Distraction",
+            "Pensiveness", "Boredom", "Annoyance", "Interest", "Emotionless", "Contempt",
+            "Remorse", "Disapproval", "Awe", "Submission", "Love", "Optimism", "Aggressiveness",
+        };
+
+        /// <summary>
+        /// What every Lingotion voice accepts: speed, loudness, a per-call language, one
+        /// speaker and its emotions. Mirrors the server's declaration
+        /// (LingotionVoiceService::MakeDescriptor) and LingotionTtsModel.
+        /// </summary>
+        public static readonly TryllTtsCapabilities LingotionTtsCapabilities = new TryllTtsCapabilities
+        {
+            Speed = true,
+            LanguagePerCall = true,
+            NumSpeakers = 1,
+            Loudness = true,
+            VoicePresets = new TryllTtsVoicePreset[0],
+            InlineTags = new TryllTtsInlineTag[0],
+            Emotions = Array.ConvertAll(LingotionEmotionNames, n => new TryllTtsEmotion { Name = n }),
+        };
+
+        private static readonly Dictionary<string, TryllTtsCapabilities> s_LiveLingotionCaps =
+            new Dictionary<string, TryllTtsCapabilities>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Keep the server's capabilities of each Lingotion voice in <paramref name="models"/>
+        /// (its own emotion list, with guides) for this editor session. Lingotion voices are in
+        /// no catalog file, so this is the only way the inspector sees them; other models keep
+        /// coming from the catalog.
+        /// </summary>
+        public static void RememberLiveCapabilities(IEnumerable<TryllModelInfo> models)
+        {
+            if (models == null) return;
+            foreach (var m in models)
+            {
+                if (!m.IsLingotionVoice) continue;
+                var caps = m.TtsCapabilities;
+                if (caps.Emotions == null || caps.Emotions.Length == 0) continue;  // an older server
+                s_LiveLingotionCaps[m.Name] = caps;
+            }
         }
 
         /// <summary>

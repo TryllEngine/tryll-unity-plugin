@@ -16,7 +16,8 @@ namespace Tryll.Client.Editor
 {
     /// <summary>
     /// First-run window: licence acceptance (the licence includes telemetry, always on), the
-    /// one-time server download, and community links. Opens on its own once per project when
+    /// one-time server download, an optional one-question source survey
+    /// (<see cref="TryllWelcomeSurvey"/>), and community links. Opens on its own once per project when
     /// the package is new or updated (<see cref="TryllWelcomeStartup"/>), when the editor
     /// cannot start a server because the licence is not accepted (<see cref="TryllLicenceGate"/>),
     /// and from Window &gt; Tryll &gt; Welcome. Follows docs/dev/editor-window-checklist.md:
@@ -43,6 +44,10 @@ namespace Tryll.Client.Editor
         internal const string ElementCommunity = "tryll-welcome-community";
         internal const string ElementShowAtStartup = "tryll-welcome-show-at-startup";
         internal const string ElementOpenHelp = "tryll-welcome-open-help";
+        internal const string ElementSurvey = "tryll-welcome-survey";
+        internal const string ElementSurveyOptions = "tryll-welcome-survey-options";
+        internal const string ElementSurveySend = "tryll-welcome-survey-send";
+        internal const string ElementSurveySkip = "tryll-welcome-survey-skip";
 
         const int SetupSteps = 2;
 
@@ -82,6 +87,10 @@ namespace Tryll.Client.Editor
         IVisualElementScheduledItem _poll;
         bool _installing;
         bool _nvidia;
+        VisualElement _surveyCard;
+        readonly List<RadioButton> _surveyOptions = new List<RadioButton>();
+        Button _surveySend;
+        int _surveyChoice = -1;   // index into TryllWelcomeSurvey.Sources; kept across rebuilds
 
         void OnEnable()
         {
@@ -172,6 +181,7 @@ namespace Tryll.Client.Editor
 
             body.Add(BuildLicenceStep());
             body.Add(BuildServerStep());
+            body.Add(BuildSurveyCard());
 
             var community = TryllCommunityView.SectionLabel(TryllEditorUiContract.WelcomeCommunityHeader);
             community.style.marginTop = 6;
@@ -295,6 +305,79 @@ namespace Tryll.Client.Editor
         }
 
         /// <summary>
+        /// The optional source question (<see cref="TryllWelcomeSurvey"/>). Not a numbered step and
+        /// not counted in the setup progress; <see cref="Refresh"/> shows it once the licence is
+        /// accepted, until the person answers or skips.
+        /// </summary>
+        VisualElement BuildSurveyCard()
+        {
+            var card = TryllCommunityView.Card(TryllEditorUiContract.WelcomeSurveyHeader);
+            card.name = ElementSurvey;
+            card.Add(TryllCommunityView.Paragraph(TryllEditorUiContract.WelcomeSurveyQuestion));
+            card.Add(TryllCommunityView.Paragraph(TryllEditorUiContract.WelcomeSurveyNote, dim: true));
+
+            var options = new VisualElement { name = ElementSurveyOptions };
+            options.style.marginBottom = 6;
+            _surveyOptions.Clear();
+            for (int i = 0; i < TryllWelcomeSurvey.Sources.Length; i++)
+            {
+                int index = i;
+                // RadioButton.text puts the label right of the circle, like the footer Toggle.
+                var option = new RadioButton { text = TryllWelcomeSurvey.Sources[i].Label };
+                option.SetValueWithoutNotify(i == _surveyChoice);
+                option.RegisterValueChangedCallback(e =>
+                {
+                    if (e.newValue)
+                        OnSurveyChoice(index);
+                });
+                _surveyOptions.Add(option);
+                options.Add(option);
+            }
+            card.Add(options);
+
+            var buttons = TryllCommunityView.Row();
+            buttons.style.flexWrap = Wrap.Wrap;
+            buttons.style.alignItems = Align.Center;
+            _surveySend = TryllCommunityView.PrimaryButton(TryllEditorUiContract.WelcomeSurveySend, OnSurveySend, ElementSurveySend);
+            buttons.Add(_surveySend);
+            buttons.Add(TryllCommunityView.TextButton(TryllEditorUiContract.WelcomeSurveySkip, OnSurveySkip, ElementSurveySkip));
+            card.Add(buttons);
+            _surveyCard = card;
+            return card;
+        }
+
+        /// <summary>Single choice: picking one clears the others, and Send becomes available.</summary>
+        void OnSurveyChoice(int index)
+        {
+            if (index < 0 || index >= TryllWelcomeSurvey.Sources.Length)
+                return;
+            _surveyChoice = index;
+            for (int i = 0; i < _surveyOptions.Count; i++)
+                if (i != index && _surveyOptions[i].value)
+                    _surveyOptions[i].SetValueWithoutNotify(false);
+            if (!_surveyOptions[index].value)
+                _surveyOptions[index].SetValueWithoutNotify(true);
+            Refresh();
+        }
+
+        /// <summary>Store the answer, send it once (fire and forget), and thank the person.</summary>
+        void OnSurveySend()
+        {
+            if (_surveyChoice < 0 || _surveyChoice >= TryllWelcomeSurvey.Sources.Length)
+                return;
+            TryllWelcomeSurvey.Answer(TryllWelcomeSurvey.Sources[_surveyChoice].Id);
+            ShowBanner(TryllEditorUiContract.WelcomeSurveyThanks, TryllStatusSeverity.Success);
+            Refresh();
+        }
+
+        /// <summary>Store "skipped" and hide the card. Nothing is sent.</summary>
+        void OnSurveySkip()
+        {
+            TryllWelcomeSurvey.Skip();
+            Refresh();
+        }
+
+        /// <summary>
         /// Accept, or Withdraw, which also stops the server this editor started
         /// (<see cref="TryllLicence.SetAccepted"/>). <see cref="TryllLicence.Changed"/> refreshes.
         /// </summary>
@@ -338,8 +421,9 @@ namespace Tryll.Client.Editor
                     serverReady ? TryllCommunityView.Tone.Ok : TryllCommunityView.Tone.Warn);
 
             bool canInstall = _pin != null && state != TryllServerInstallState.Bundled;
-            var lite = _pin?.Find(TryllServerCache.LiteVariant);
-            var full = _pin?.Find(TryllServerCache.FullVariant);
+            // This editor's platform only: a Mac must never offer the Windows zip.
+            var lite = _pin?.Find(TryllServerCache.LiteVariant, TryllPlatform.PlatformId);
+            var full = _pin?.Find(TryllServerCache.FullVariant, TryllPlatform.PlatformId);
             bool liteInstalled = state == TryllServerInstallState.Installed && installedVariant == TryllServerCache.LiteVariant;
             bool fullInstalled = state == TryllServerInstallState.Installed && installedVariant == TryllServerCache.FullVariant;
 
@@ -357,6 +441,10 @@ namespace Tryll.Client.Editor
             TryllCommunityView.SetActionEnabled(_installZip, accepted && !busy);
             Show(_progress, busy);
             Show(_progressLabel, busy);
+
+            // Survey: outside the numbered steps; never part of the progress below.
+            Show(_surveyCard, TryllWelcomeSurvey.ShouldShow(accepted));
+            TryllCommunityView.SetActionEnabled(_surveySend, _surveyChoice >= 0);
 
             int done = (accepted ? 1 : 0) + (serverReady ? 1 : 0);
             _setupProgress.text = TryllEditorUiContract.WelcomeSetupProgress
@@ -524,6 +612,25 @@ namespace Tryll.Client.Editor
         internal string DebugBannerText => _banner?.DebugText ?? "";
         internal int DebugCommunityButtonCount => rootVisualElement.Q(ElementCommunity)?.childCount ?? 0;
         internal Texture DebugLogo => rootVisualElement.Q<Image>(ElementLogo)?.image;
+
+        internal bool DebugSurveyVisible => _surveyCard.style.display == DisplayStyle.Flex;
+        internal bool DebugSurveySendEnabled => _surveySend.enabledSelf;
+        internal Button DebugSurveySkipButton => rootVisualElement.Q<Button>(ElementSurveySkip);
+        internal int DebugSurveyOptionCount => _surveyOptions.Count;
+        internal string DebugSurveyOptionLabel(int index) => _surveyOptions[index].text;
+        internal bool DebugSurveyOptionChecked(int index) => _surveyOptions[index].value;
+
+        /// <summary>Pick the option whose id is <paramref name="sourceId"/>, as a click on it would.</summary>
+        internal void DebugChooseSurveyForTests(string sourceId)
+        {
+            int index = Array.FindIndex(TryllWelcomeSurvey.Sources, s => s.Id == sourceId);
+            if (index < 0)
+                throw new ArgumentException("unknown survey source: " + sourceId);
+            OnSurveyChoice(index);
+        }
+
+        internal void DebugSendSurveyForTests() => OnSurveySend();
+        internal void DebugSkipSurveyForTests() => OnSurveySkip();
 
         internal void DebugSetPinForTests(TryllServerPin pin)
         {

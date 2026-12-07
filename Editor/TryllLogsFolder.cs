@@ -13,7 +13,8 @@ namespace Tryll.Client.Editor
 {
     /// <summary>
     /// Window &gt; Tryll &gt; Open Logs Folder: opens the folder where the editor's server
-    /// writes its logs and crash dumps, <c>%LOCALAPPDATA%\Tryll\projects\&lt;key&gt;\logs</c>.
+    /// writes its logs and crash dumps, <c>%LOCALAPPDATA%\Tryll\projects\&lt;key&gt;\logs</c>
+    /// (macOS: <c>~/Library/Application Support/Tryll/projects/&lt;key&gt;/logs</c>).
     ///
     /// The key is recomputed here rather than asked of the server, because the
     /// server is usually gone when someone needs its crash dump. It must match
@@ -55,16 +56,19 @@ namespace Tryll.Client.Editor
             return Path.Combine(ProjectsDirectory(), ProjectKey(name, dir), "logs");
         }
 
-        internal static string ProjectsDirectory() => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tryll", "projects");
+        internal static string ProjectsDirectory() => Path.Combine(TryllPlatform.AppDataRoot, "projects");
 
         /// <summary>
         /// Absolute, '/' separators, no trailing separator, ASCII case folded: what the
-        /// server's <c>CanonicalProjectDir</c> produces for an ordinary Windows path.
+        /// server's <c>CanonicalProjectDir</c> produces for an ordinary Windows path. On
+        /// macOS symlinks are resolved first, as the server's <c>weakly_canonical</c> does.
         /// </summary>
         internal static string CanonicalProjectDir(string dir)
         {
-            string text = Path.GetFullPath(dir).Replace('\\', '/');
+            string full = Path.GetFullPath(dir);
+            if (TryllPlatform.IsMacOS)
+                full = TryllPlatform.PosixWeakRealPath(full) ?? full;
+            string text = full.Replace('\\', '/');
             while (text.Length > 3 && text.EndsWith("/", StringComparison.Ordinal))
                 text = text.Substring(0, text.Length - 1);
             return AsciiLower(text);

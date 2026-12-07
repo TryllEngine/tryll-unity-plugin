@@ -35,8 +35,8 @@ public struct LoadModelResponse : IFlatbufferObject
   /// Echoing the request instead would give a client a UI that confidently
   /// displays a device the model is not on.
   public Tryll.MemoryPlacement PlacementResolved { get { int o = __p.__offset(6); return o != 0 ? (Tryll.MemoryPlacement)__p.bb.Get(o + __p.bb_pos) : Tryll.MemoryPlacement.Auto; } }
-  /// Backend that served the load: "vulkan" | "cuda" | "rocm" | "cpu" for
-  /// llama.cpp, or the ONNX Runtime provider for Sherpa. Read-only — a client
+  /// Backend that served the load: "vulkan" | "cuda" | "rocm" | "metal" |
+  /// "cpu" for llama.cpp, or the ONNX Runtime provider for Sherpa. Read-only — a client
   /// never chooses this. Which GPU API is available is a host decision: it is
   /// process-wide and one-shot for llama.cpp and compile-time for Sherpa.
   /// Empty when the load did not resolve a backend.

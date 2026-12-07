@@ -514,7 +514,9 @@ namespace Tryll.Client.Editor
                 case TryllDialogLabChecks.KindMaxWords:
                     return row.Kind == TryllDialogLabChecks.KindWordCount;
                 case TryllDialogLabChecks.KindIntentUnavailable:
-                    return row.Kind == TryllDialogLabChecks.KindIntentIs || row.Kind == TryllDialogLabChecks.KindIntentNotFound;
+                    return row.Kind == TryllDialogLabChecks.KindIntentIs
+                        || row.Kind == TryllDialogLabChecks.KindIntentNotFound
+                        || row.Kind == TryllDialogLabChecks.KindIntentUnsure;
                 case TryllDialogLabChecks.KindAttributeUnavailable:
                     return row.Kind == TryllDialogLabChecks.KindAttributeIs || row.Kind == TryllDialogLabChecks.KindAttributeScore;
                 case TryllDialogLabChecks.KindToolCall:

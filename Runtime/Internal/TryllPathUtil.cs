@@ -17,8 +17,9 @@ namespace Tryll.Client.Internal
         /// <summary>
         /// Return the canonical absolute path with symlinks/junctions resolved,
         /// matching the server's <c>std::filesystem::weakly_canonical(exe_path)</c>.
-        /// On Windows this uses <c>GetFinalPathNameByHandle</c>; elsewhere it falls
-        /// back to <c>Path.GetFullPath</c> (the bundled server is Windows-only anyway).
+        /// On Windows this uses <c>GetFinalPathNameByHandle</c>; on macOS libc
+        /// <c>realpath</c> (dev checkouts reach the server through the <c>.Server/Default</c>
+        /// symlink); elsewhere it falls back to <c>Path.GetFullPath</c>.
         /// </summary>
         public static string Canonicalize(string p)
         {
@@ -27,10 +28,20 @@ namespace Tryll.Client.Internal
             {
                 string full = System.IO.Path.GetFullPath(p);
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-                string resolved = ResolveFinalWindowsPath(full);
-                if (!string.IsNullOrEmpty(resolved))
-                    return resolved;
+                // A Mac editor with a Windows build target compiles this too; kernel32 is Windows-only.
+                if (TryllPlatform.IsWindows)
+                {
+                    string resolved = ResolveFinalWindowsPath(full);
+                    if (!string.IsNullOrEmpty(resolved))
+                        return resolved;
+                }
 #endif
+                if (TryllPlatform.IsMacOS)
+                {
+                    string real = TryllPlatform.PosixWeakRealPath(full);
+                    if (!string.IsNullOrEmpty(real))
+                        return real;
+                }
                 return full;
             }
             catch { return p; }

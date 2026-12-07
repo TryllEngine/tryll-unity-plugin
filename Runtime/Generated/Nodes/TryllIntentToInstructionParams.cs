@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllIntentToInstructionParams {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -27,7 +27,7 @@ namespace Tryll.Client
         public override TryllNodeType NodeType => TryllNodeType.IntentToInstruction;
 
         /// <summary>Reference page of this node type, opened by the editor's help button.</summary>
-        public override string DocsUrl => "https://docs.tryllengine.com/v0.10/reference/nodes/intent-to-instruction.html";
+        public override string DocsUrl => "https://docs.tryllengine.com/v0.11/reference/nodes/intent-to-instruction.html";
 
         [TryllGroup("Storage", First = true)]
         [Tooltip("Storage file that maps intent labels to instruction text. Used instead of Inline Keys and Instructions.")]
@@ -62,6 +62,8 @@ namespace Tryll.Client
 
         public override (byte paramsType, int paramsOffset) Pack(FlatBufferBuilder fbb)
         {
+            // Code written against the old field (params.InlineStrings = ...) still sends its text.
+            AdoptLegacyInlineStrings();
             // Pack sub-tables and strings first (bottom-up).
             var string_storageOff = fbb.CreateString(StringStorage ?? "");
             var output_nameOff = fbb.CreateString(OutputName ?? "");
@@ -111,13 +113,15 @@ namespace Tryll.Client
             return c;
         }
 
-        // Older assets stored this list as a string array under this name.
-        // OnAfterDeserialize copies it into Instructions when that list is
-        // empty. OnBeforeSerialize drops it once Instructions has the text,
-        // so the next save does not keep both.
+        // Older assets, and code written before Instructions existed, hold this list
+        // as a string array under this name. It is copied into Instructions when that
+        // list is empty: after an asset loads, and before the params are sent, so
+        // text assigned here from code is not dropped. OnBeforeSerialize drops it
+        // once Instructions has the text, so the next save does not keep both.
+        // New code sets Instructions.
         [HideInInspector] public string[] InlineStrings;
 
-        void ISerializationCallbackReceiver.OnAfterDeserialize()
+        private void AdoptLegacyInlineStrings()
         {
             if (Instructions != null && Instructions.Length > 0)
                 return;
@@ -127,6 +131,8 @@ namespace Tryll.Client
             for (int i = 0; i < InlineStrings.Length; i++)
                 Instructions[i] = new TryllLocalizableText { Text = InlineStrings[i] ?? "" };
         }
+
+        void ISerializationCallbackReceiver.OnAfterDeserialize() => AdoptLegacyInlineStrings();
 
         void ISerializationCallbackReceiver.OnBeforeSerialize()
         {

@@ -105,6 +105,16 @@ namespace Tryll.Client.Editor
             return result;
         }
 
+        /// <summary>
+        /// Model names the server gives Lingotion voices ("Lingotion: &lt;voice&gt; (&lt;size&gt;)").
+        /// Lets offline code (no server running) recognise them: the build stages them out
+        /// of the Lingotion folder instead of the models folder.
+        /// </summary>
+        public const string LingotionVoicePrefix = "Lingotion: ";
+
+        public static bool IsLingotionVoiceName(string modelName)
+            => modelName != null && modelName.StartsWith(LingotionVoicePrefix, System.StringComparison.Ordinal);
+
         /// <summary>Voice-profile counterpart of <see cref="FindNonProductionRefs(TryllGraphDescription, TryllModelManifest, string)"/>.</summary>
         public static List<Violation> FindNonProductionRefs(
             TryllVoiceProfileData voice,

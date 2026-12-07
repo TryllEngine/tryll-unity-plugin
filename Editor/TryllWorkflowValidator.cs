@@ -471,6 +471,35 @@ namespace Tryll.Client.Editor
                 }
             }
 
+            // ── 10b. ClassifyIntent margin and class table ───────────────────────
+            foreach (var node in nodes)
+            {
+                if (!(node?.Params is TryllClassifyIntentParams classify) || string.IsNullOrEmpty(node.Name))
+                    continue;
+
+                // LinearHead decides Unsure by the probability margins; the other modes by the distance margins.
+                bool head = classify.MatchMode == TryllIntentMatchMode.LinearHead;
+                bool marginSet = head ? classify.ProbabilityMargin > 0f : classify.Margin > 0f;
+                if (classify.ClassThresholds != null)
+                {
+                    foreach (var entry in classify.ClassThresholds)
+                    {
+                        if (entry != null && (head ? entry.ProbabilityMargin > 0f : entry.Margin > 0f))
+                            marginSet = true;
+                    }
+                }
+                if (marginSet && string.IsNullOrEmpty(classify.UnsureExit))
+                {
+                    issues.Add(new Issue(Issue.Severity.Warning,
+                        $"Node '{node.Name}': a margin is set but unsure_exit is empty, so a near-tie ends the turn."));
+                }
+                if (classify.PerClassThresholds && string.IsNullOrEmpty(classify.ClassField))
+                {
+                    issues.Add(new Issue(Issue.Severity.Error,
+                        $"Node '{node.Name}': per_class_thresholds is on but class_field is empty."));
+                }
+            }
+
             // ── 11. Summarize cross-field coherence checks ────────────────────
             //
             // A Summarize node with nothing to trigger it is not an error on the
@@ -767,7 +796,10 @@ namespace Tryll.Client.Editor
             if (profile.Data != null &&
                 TryllModelCatalogFile.TryGetTtsCapabilities(profile.Data.TtsModelName, out var c))
                 caps = c;
-            return ValidateVoiceProfile(profile.Data, profile.name, caps, ResolveStorageRoot());
+            string[] languages = profile.Data != null && !string.IsNullOrEmpty(profile.Data.TtsModelName)
+                ? TryllModelManifest.FindProjectManifest()?.LanguagesOf(profile.Data.TtsModelName)
+                : null;
+            return ValidateVoiceProfile(profile.Data, profile.name, caps, ResolveStorageRoot(), languages);
         }
 
         /// <summary>
@@ -778,8 +810,10 @@ namespace Tryll.Client.Editor
         /// <param name="label">Asset name used in messages.</param>
         /// <param name="caps">Catalog capabilities of the profile's model; null = unknown (skip those checks).</param>
         /// <param name="storageRoot">Storage root for clip existence checks; null/empty = skip.</param>
+        /// <param name="declaredLanguages">Languages the model declares (model manifest); null/empty = unknown (skip).</param>
         public static List<Issue> ValidateVoiceProfile(
-            TryllVoiceProfileData data, string label, TryllTtsCapabilities? caps = null, string storageRoot = null)
+            TryllVoiceProfileData data, string label, TryllTtsCapabilities? caps = null, string storageRoot = null,
+            string[] declaredLanguages = null)
         {
             var issues = new List<Issue>();
             string who = $"Voice profile '{label}'";
@@ -800,6 +834,14 @@ namespace Tryll.Client.Editor
                 Err($"Speed {data.Speed} is outside 0.1-3.0.");
             if (data.Expressiveness < 0f || data.Expressiveness > 2f)
                 Err($"Expressiveness {data.Expressiveness} is outside 0.0-2.0.");
+            if (data.Loudness < 0.1f || data.Loudness > 2f)
+                Err($"Loudness {data.Loudness} is outside 0.1-2.0.");
+            if (!(data.SentenceGapMs >= 0f && data.SentenceGapMs <= 2000f))
+                Err($"Sentence Gap {data.SentenceGapMs} ms is outside 0-2000.");
+            if (!string.IsNullOrEmpty(data.Lang) && declaredLanguages != null && declaredLanguages.Length > 0
+                && Array.IndexOf(declaredLanguages, TryllLanguages.LanguageOf(data.Lang)) < 0)
+                Err($"Lang '{data.Lang}' is not a language '{data.TtsModelName}' speaks " +
+                    $"({string.Join(", ", declaredLanguages)}). Agent creation fails otherwise.");
             CheckVoiceText(data.VoiceDescription, "Voice Description", Err);
 
             // Delivery modes.
@@ -820,6 +862,10 @@ namespace Tryll.Client.Editor
                     Err($"{mw}: Speed Scale {m.SpeedScale} is outside 0.5-2.0.");
                 if (m.Expressiveness > 2f)
                     Err($"{mw}: Expressiveness {m.Expressiveness} is above 2.0.");
+                if (m.LoudnessScale < 0.5f || m.LoudnessScale > 2f)
+                    Err($"{mw}: Loudness Scale {m.LoudnessScale} is outside 0.5-2.0.");
+                if (m.SentenceGapMs > 2000f || float.IsNaN(m.SentenceGapMs))
+                    Err($"{mw}: Sentence Gap {m.SentenceGapMs} ms is above 2000 (-1 = the profile's).");
                 CheckVoiceText(m.Instruction, $"{mw} Instruction", Err);
             }
             if (!string.IsNullOrEmpty(data.DefaultDeliveryMode)
@@ -863,6 +909,8 @@ namespace Tryll.Client.Editor
                     Err($"{model} does not take a voice description; clear Voice Description.");
                 if (!c.LanguagePerCall && !string.IsNullOrEmpty(data.Lang))
                     Err($"{model} has a fixed language; clear Lang.");
+                if (!c.Loudness && !Mathf.Approximately(data.Loudness, 1f))
+                    Err($"{model} has no loudness control; Loudness must stay 1.0.");
                 foreach (var m in modes)
                 {
                     if (m == null) continue;
@@ -875,6 +923,15 @@ namespace Tryll.Client.Editor
                         Err($"{mw}: {model} has no speed control; Speed Scale must stay 1.0.");
                     if (!c.Expressiveness && m.Expressiveness >= 0f)
                         Err($"{mw}: {model} has no expressiveness control; set Expressiveness to -1.");
+                    if (!c.Loudness && !Mathf.Approximately(m.LoudnessScale, 1f))
+                        Err($"{mw}: {model} has no loudness control; Loudness Scale must stay 1.0.");
+                    if (!string.IsNullOrEmpty(m.Emotion))
+                    {
+                        if (c.Emotions == null || c.Emotions.Length == 0)
+                            Err($"{mw}: {model} has no emotion control; clear Emotion.");
+                        else if (Array.FindIndex(c.Emotions, e => e.Name == m.Emotion) < 0)
+                            Err($"{mw}: '{m.Emotion}' is not one of {model}'s emotions.");
+                    }
                 }
             }
             return issues;

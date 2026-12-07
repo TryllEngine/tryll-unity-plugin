@@ -17,9 +17,12 @@ namespace Tryll.Client
     }
 
     /// <summary>
-    /// Which bundled server build to launch from the package's <c>.Server/</c> folder.
-    /// Maps to the <c>Default</c> / <c>Release</c> subfolders. Only honored when more than
-    /// one variant folder is present; otherwise <c>Default</c> is always used.
+    /// Which server build to launch when the package itself carries a <c>.Server/</c>
+    /// folder (a development checkout or a partner archive). Maps to the <c>Default</c> /
+    /// <c>Release</c> subfolders. Only honored when more than one variant contains the
+    /// server binary (<c>tryll_server.exe</c> on Windows, <c>tryll_server</c> on macOS);
+    /// a folder that exists but has no binary does not count. A package installed from
+    /// the Git URL has no <c>.Server/</c> folder and ignores this.
     /// </summary>
     public enum ServerBuild
     {
@@ -31,12 +34,16 @@ namespace Tryll.Client
     /// llama.cpp GPU plugin preference passed to an auto-launched server as
     /// <c>--llama-backend</c>. Vulkan is the portable default. Auto prefers CUDA
     /// on NVIDIA when the CUDA files were staged, otherwise Vulkan.
+    /// On macOS the choices are Auto (Metal), Metal and Cpu; Vulkan means Auto there.
+    /// Metal and Cpu are appended so existing assets keep their values.
     /// Ignored when <see cref="TryllRuntimeSettings.AutoLaunchServer"/> is false.
     /// </summary>
     public enum TryllLlamaCppBackend
     {
         Vulkan,
         Auto,
+        Metal,
+        Cpu,
     }
 
     /// <summary>
@@ -91,25 +98,31 @@ namespace Tryll.Client
         // ── Server process ─────────────────────────────────────────────────────
 
         /// <summary>
-        /// When true, <see cref="TryllClient"/> spawns the bundled <c>tryll_server.exe</c>
-        /// automatically on startup (Windows only). The server is always resolved from the
-        /// package payload — <c>Packages/com.tryll.client/.Server/</c> in the Editor, or the
-        /// <c>Server/</c> folder copied next to the player exe at build time — so no path
-        /// configuration is required. Set to false when you manage the server process yourself.
+        /// When true, <see cref="TryllClient"/> spawns the Tryll server automatically on
+        /// startup (Windows x64 and Apple Silicon Macs: <c>tryll_server.exe</c> or
+        /// <c>tryll_server</c>). In the Editor a package installed from the Git URL uses the
+        /// server the Welcome window installed for this version
+        /// (<c>%LOCALAPPDATA%\Tryll\server\&lt;version&gt;\</c> on Windows,
+        /// <c>~/Library/Application Support/Tryll/server/&lt;version&gt;/</c> on macOS).
+        /// A development checkout or partner archive uses the package's <c>.Server/</c>
+        /// folder. A player build launches the copy staged into the <c>Server/</c> folder
+        /// next to the player. No path configuration is required. Set to false when you
+        /// manage the server process yourself.
         /// </summary>
-        [Tooltip("Spawn the bundled tryll_server.exe automatically on startup (Windows only).")]
+        [Tooltip("Spawn the Tryll server automatically on startup (Windows x64 and Apple Silicon Macs).")]
         public bool AutoLaunchServer = true;
 
         /// <summary>
-        /// Which bundled server build to launch — the <c>Default</c> or <c>Release</c> subfolder
-        /// of the package's <c>.Server/</c> folder. This only takes effect when more than one
-        /// variant folder is present (a plugin-development setup where <c>Default</c> and
-        /// <c>Release</c> are symlinks to the Debug and Release server builds). When only one
-        /// folder is present (e.g. a shipped plugin with a single production build in
-        /// <c>Default</c>), <c>Default</c> is always used regardless of this value.
+        /// Which server build to launch when the package carries its own <c>.Server/</c>
+        /// folder — its <c>Default</c> or <c>Release</c> subfolder. A package installed from
+        /// the Git URL has no <c>.Server/</c> folder and ignores this. This only takes effect
+        /// when more than one variant contains the server binary. A folder that exists but
+        /// has no binary (the committed <c>.gitignore</c> in an unbuilt Debug or Release tree)
+        /// does not count. When only one variant has the binary, that one is used.
         /// </summary>
-        [Tooltip("Which bundled server build to launch (Default/Release). Only applies when both " +
-                 "variant folders exist in .Server/; otherwise Default is always used.")]
+        [Tooltip("Development setups only: which of the package's own .Server/ builds to launch " +
+                 "(Default/Release) when both contain a server binary. A package installed from " +
+                 "the Git URL has no .Server/ folder and ignores this.")]
         public ServerBuild ServerBuildVariant = ServerBuild.Default;
 
         /// <summary>
@@ -124,10 +137,30 @@ namespace Tryll.Client
         public TryllLlamaCppBackend LlamaCppBackend = TryllLlamaCppBackend.Vulkan;
 
         /// <summary>
-        /// CLI value for <c>--llama-backend</c> (<c>vulkan</c> or <c>auto</c>).
+        /// CLI value for <c>--llama-backend</c> on this host: <c>vulkan</c> or <c>auto</c>
+        /// on Windows, <c>auto</c>, <c>metal</c> or <c>cpu</c> on macOS.
         /// </summary>
         public string LlamaCppBackendCliValue()
-            => LlamaCppBackend == TryllLlamaCppBackend.Auto ? "auto" : "vulkan";
+            => LlamaCppBackendCliValue(LlamaCppBackend, Internal.TryllPlatform.IsMacOS);
+
+        /// <summary>
+        /// <paramref name="backend"/> as a <c>--llama-backend</c> value for a Windows or a
+        /// macOS server. A value with no meaning on that OS falls back to its default
+        /// (Vulkan on Windows, Auto = Metal on macOS).
+        /// </summary>
+        public static string LlamaCppBackendCliValue(TryllLlamaCppBackend backend, bool macOS)
+        {
+            if (macOS)
+            {
+                switch (backend)
+                {
+                    case TryllLlamaCppBackend.Metal: return "metal";
+                    case TryllLlamaCppBackend.Cpu: return "cpu";
+                    default: return "auto";
+                }
+            }
+            return backend == TryllLlamaCppBackend.Auto ? "auto" : "vulkan";
+        }
 
         // ── Play Mode (Editor) ───────────────────────────────────────────────────
 
@@ -394,6 +427,135 @@ namespace Tryll.Client
                  "becomes the session language unless CreateSession is given one.")]
         public TryllTextProviderAsset TextProvider;
 
+        // ── Lingotion ──────────────────────────────────────────────────────────
+
+        /// <summary>Default Lingotion folder name, inside the storage root.</summary>
+        public const string DefaultLingotionFolder = "lingotion";
+
+        /// <summary>
+        /// Turns Lingotion voices on: the server gets <see cref="LingotionFolder"/>
+        /// and the Model Manager shows "Import Lingotion voice…". Declared last so the
+        /// settings asset lists the Lingotion fields at the end.
+        /// </summary>
+        [Tooltip("Turn on Lingotion voices (imported from .lingotion files in the Model Manager).")]
+        public bool EnableLingotion = false;
+
+        /// <summary>
+        /// Folder inside the storage root that holds every imported Lingotion
+        /// voice (passed as <c>--lingotion-dir</c> when <see cref="EnableLingotion"/>).
+        /// Lingotion's library manages the files. A player build copies only the
+        /// voices registered as Production (see TryllServerBuildPostprocessor).
+        /// </summary>
+        [Tooltip("Folder inside the storage root for Lingotion voices. Builds ship only the voices registered as Production.")]
+        public string LingotionFolder = DefaultLingotionFolder;
+
+        /// <summary>
+        /// The folder the server should use: the normalized <see cref="LingotionFolder"/>
+        /// when Lingotion is enabled and the folder is valid, else empty (off).
+        /// </summary>
+        public string ResolveLingotionFolderForLaunch()
+            => EnableLingotion ? NormalizeLingotionFolder(LingotionFolder) ?? string.Empty : string.Empty;
+
+        /// <summary>
+        /// The Lingotion folder as a storage-relative path with forward slashes, or
+        /// null when it is not a plain relative folder inside the storage root.
+        /// Empty in, empty out.
+        /// </summary>
+        public static string NormalizeLingotionFolder(string value)
+        {
+            string trimmed = (value ?? string.Empty).Trim().Replace('\\', '/').Trim('/');
+            if (trimmed.Length == 0)
+                return string.Empty;
+            if (Path.IsPathRooted(trimmed) || trimmed.Contains(":"))
+                return null;
+            string[] parts = trimmed.Split('/');
+            foreach (string part in parts)
+            {
+                if (part.Length == 0 || part == "." || part == "..")
+                    return null;
+            }
+            // models/ holds downloaded models and is not copied as-is into builds.
+            if (string.Equals(parts[0], "models", StringComparison.OrdinalIgnoreCase))
+                return null;
+            return trimmed;
+        }
+
+        /// <summary>
+        /// Turns a folder picked in a folder dialog into a <see cref="LingotionFolder"/>
+        /// value: the picked folder relative to <paramref name="storageRoot"/>. False,
+        /// with a message for the user, when the folder is outside the storage root,
+        /// is the storage root itself, or is under <c>models/</c>.
+        /// </summary>
+        public static bool TryLingotionFolderFromPicked(
+            string storageRoot, string picked, out string relative, out string error)
+        {
+            relative = null;
+            error = null;
+            if (string.IsNullOrWhiteSpace(storageRoot) || string.IsNullOrWhiteSpace(picked))
+            {
+                error = "No folder was picked.";
+                return false;
+            }
+            string root = Path.GetFullPath(storageRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string full = Path.GetFullPath(picked).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+            {
+                error = "Pick a folder inside the storage root, not the storage root itself.";
+                return false;
+            }
+            if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                error = $"Pick a folder inside the storage root ({root}).";
+                return false;
+            }
+            string normalized = NormalizeLingotionFolder(full.Substring(root.Length + 1));
+            if (string.IsNullOrEmpty(normalized))
+            {
+                error = "The Lingotion folder cannot be under models/: that folder holds downloaded models.";
+                return false;
+            }
+            relative = normalized;
+            return true;
+        }
+
+#if UNITY_EDITOR
+        /// <summary>
+        /// Lingotion licence key file, committed with the project but never part of
+        /// a player build (ProjectSettings is editor-only). Plain text, one line.
+        /// </summary>
+        public static string LingotionLicenceKeyPath =>
+            Path.Combine(ProjectRootDirectory(), "ProjectSettings", "Tryll.Lingotion.license");
+
+        /// <summary>The project's Lingotion licence key, or empty.</summary>
+        public static string ReadLingotionLicenceKey()
+        {
+            try
+            {
+                string path = LingotionLicenceKeyPath;
+                return File.Exists(path) ? File.ReadAllText(path).Trim() : string.Empty;
+            }
+            catch (IOException)
+            {
+                return string.Empty;
+            }
+        }
+
+        /// <summary>Save (or, for an empty key, delete) the licence key file.</summary>
+        public static void WriteLingotionLicenceKey(string key)
+        {
+            string path = LingotionLicenceKeyPath;
+            string trimmed = (key ?? string.Empty).Trim();
+            if (trimmed.Length == 0)
+            {
+                if (File.Exists(path))
+                    File.Delete(path);
+                return;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, trimmed + "\n");
+        }
+#endif
+
         /// <summary>
         /// Language a new project starts in. English, because a game that has not
         /// thought about language yet is overwhelmingly an English one, and an
@@ -476,14 +638,33 @@ namespace Tryll.Client
             if (!string.IsNullOrWhiteSpace(configured))
             {
                 if (Path.IsPathRooted(configured))
-                    return Path.GetFullPath(configured);
-                return Path.GetFullPath(Path.Combine(ProjectRootDirectory(), configured.Trim()));
+                    return KeepOutOfPlayerBundle(Path.GetFullPath(configured), configured);
+                return KeepOutOfPlayerBundle(
+                    Path.GetFullPath(Path.Combine(ProjectRootDirectory(), configured.Trim())), configured);
             }
 #if !UNITY_EDITOR
             return Path.GetFullPath(Application.persistentDataPath);
 #else
             return string.Empty;
 #endif
+        }
+
+        /// <summary>
+        /// A macOS player's signed <c>.app</c> must stay read-only: a save root that
+        /// resolves inside it moves to <c>persistentDataPath/Tryll/&lt;same relative path&gt;</c>.
+        /// Unchanged elsewhere.
+        /// </summary>
+        internal static string KeepOutOfPlayerBundle(string saveRoot, string configured)
+        {
+            if (string.IsNullOrEmpty(saveRoot) || !Internal.TryllPlatform.IsInsidePlayerAppBundle(saveRoot))
+                return saveRoot;
+            string relative = configured != null && !Path.IsPathRooted(configured.Trim())
+                ? configured.Trim()
+                : string.Empty;
+            string moved = Path.GetFullPath(Path.Combine(Application.persistentDataPath, "Tryll", relative));
+            Debug.LogWarning("[Tryll] Save folder '" + saveRoot + "' is inside the signed app bundle; using '"
+                + moved + "' instead.");
+            return moved;
         }
 
         /// <summary>
@@ -578,7 +759,7 @@ namespace Tryll.Client
             if (string.Equals(UserModelsCatalogPath ?? string.Empty, relative ?? string.Empty, StringComparison.Ordinal))
                 return true;
             UserModelsCatalogPath = relative;
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN || UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
             if (Internal.TryllServerProcess.IsRunning)
                 RelaunchSpawnedServer("Custom models catalog was saved");
 #endif
@@ -625,7 +806,7 @@ namespace Tryll.Client
                 ProjectRootDirectory(), relative.Replace('/', Path.DirectorySeparatorChar)));
         }
 
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN || UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
         /// <summary>
         /// Relaunch through <see cref="Internal.TryllServerProcess.TryLaunch"/> after a launch
         /// input changed, and move a connected <see cref="TryllClient"/> to the new server.

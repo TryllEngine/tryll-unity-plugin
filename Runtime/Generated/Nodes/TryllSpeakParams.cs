@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllSpeakParams {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -27,7 +27,7 @@ namespace Tryll.Client
         public override TryllNodeType NodeType => TryllNodeType.Speak;
 
         /// <summary>Reference page of this node type, opened by the editor's help button.</summary>
-        public override string DocsUrl => "https://docs.tryllengine.com/v0.10/reference/nodes/speak.html";
+        public override string DocsUrl => "https://docs.tryllengine.com/v0.11/reference/nodes/speak.html";
 
         /// <summary>This node speaks through the agent's voice (TryllVoiceProfile).</summary>
         public override bool IsTtsConsumer => true;

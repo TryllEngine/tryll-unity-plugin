@@ -13,8 +13,9 @@ using global::System;
 using global::System.Collections.Generic;
 using global::Google.FlatBuffers;
 
-/// Intent classification node (embedding-based, top-1 nearest-neighbour).
-/// Searches a labelled embedded storage and attaches an IntentionComponent.
+/// Intent classification node (embedding-based).
+/// Searches a labelled embedded storage and attaches an IntentionComponent
+/// on Found and on Unsure.
 public struct ClassifyIntentParams : IFlatbufferObject
 {
   private Table __p;
@@ -85,6 +86,54 @@ public struct ClassifyIntentParams : IFlatbufferObject
   public ArraySegment<byte>? GetNotFoundExitBytes() { return __p.__vector_as_arraysegment(20); }
 #endif
   public byte[] GetNotFoundExitArray() { return __p.__vector_as_array<byte>(20); }
+  /// Nearest Example scores the closest phrasing. Label Centroid scores the
+  /// centre of the label's phrasings. Linear Head ranks labels by a classifier
+  /// trained on all phrasings at bake time; Probability Margin decides Unsure.
+  public Tryll.IntentMatchMode MatchMode { get { int o = __p.__offset(22); return o != 0 ? (Tryll.IntentMatchMode)__p.bb.Get(o + __p.bb_pos) : Tryll.IntentMatchMode.NearestExample; } }
+  /// How far the next-best label must trail the winner. 0 (the default) never
+  /// takes the Unsure exit, so existing graphs route exactly as before.
+  public float Margin { get { int o = __p.__offset(24); return o != 0 ? __p.bb.GetFloat(o + __p.bb_pos) : (float)0.0f; } }
+  /// When on, each label's class (Class Field) may supply its own threshold
+  /// and margin. A class with no entry uses the node's Threshold and Margin.
+  /// Turn this on when some intents are costlier to get wrong than others.
+  public bool PerClassThresholds { get { int o = __p.__offset(26); return o != 0 ? 0!=__p.bb.Get(o + __p.bb_pos) : (bool)false; } }
+  /// Metadata field that names each example's class. Required while
+  /// Per-class Thresholds is on. Every example of one label must agree.
+  public string ClassField { get { int o = __p.__offset(28); return o != 0 ? __p.__string(o + __p.bb_pos) : null; } }
+#if ENABLE_SPAN_T
+  public Span<byte> GetClassFieldBytes() { return __p.__vector_as_span<byte>(28, 1); }
+#else
+  public ArraySegment<byte>? GetClassFieldBytes() { return __p.__vector_as_arraysegment(28); }
+#endif
+  public byte[] GetClassFieldArray() { return __p.__vector_as_array<byte>(28); }
+  /// Threshold, margin and probability margin for the classes that should
+  /// not use the node's.
+  public Tryll.NodeParams.ClassifyIntentClassThreshold? ClassThresholds(int j) { int o = __p.__offset(30); return o != 0 ? (Tryll.NodeParams.ClassifyIntentClassThreshold?)(new Tryll.NodeParams.ClassifyIntentClassThreshold()).__assign(__p.__indirect(__p.__vector(o) + j * 4), __p.bb) : null; }
+  public int ClassThresholdsLength { get { int o = __p.__offset(30); return o != 0 ? __p.__vector_len(o) : 0; } }
+  /// Node to run when the best label is close enough but the runner-up is
+  /// too close to call. Empty = end the turn. The event still carries the
+  /// best label, with not_found_reason "below_margin".
+  public string UnsureExit { get { int o = __p.__offset(32); return o != 0 ? __p.__string(o + __p.bb_pos) : null; } }
+#if ENABLE_SPAN_T
+  public Span<byte> GetUnsureExitBytes() { return __p.__vector_as_span<byte>(32, 1); }
+#else
+  public ArraySegment<byte>? GetUnsureExitBytes() { return __p.__vector_as_arraysegment(32); }
+#endif
+  public byte[] GetUnsureExitArray() { return __p.__vector_as_array<byte>(32); }
+  /// Checked on the winning label's nearest example, after the threshold
+  /// and before the margin. A failing label is Not Found with reason
+  /// "gated", and the runner-up does not take its place. Empty = no gate.
+  public string GateFilter { get { int o = __p.__offset(34); return o != 0 ? __p.__string(o + __p.bb_pos) : null; } }
+#if ENABLE_SPAN_T
+  public Span<byte> GetGateFilterBytes() { return __p.__vector_as_span<byte>(34, 1); }
+#else
+  public ArraySegment<byte>? GetGateFilterBytes() { return __p.__vector_as_arraysegment(34); }
+#endif
+  public byte[] GetGateFilterArray() { return __p.__vector_as_array<byte>(34); }
+  /// Linear Head only: how far the winner's probability must lead the
+  /// runner-up's (0-1). Less = Unsure. Margin is not used in that mode.
+  /// A class threshold entry can set its own.
+  public float ProbabilityMargin { get { int o = __p.__offset(36); return o != 0 ? __p.bb.GetFloat(o + __p.bb_pos) : (float)0.25f; } }
 
   public static Offset<Tryll.NodeParams.ClassifyIntentParams> CreateClassifyIntentParams(FlatBufferBuilder builder,
       StringOffset embedded_string_storageOffset = default(StringOffset),
@@ -95,8 +144,22 @@ public struct ClassifyIntentParams : IFlatbufferObject
       Tryll.NotifyClient notify_client = Tryll.NotifyClient.Disabled,
       int diagnostic_topk = 5,
       StringOffset found_exitOffset = default(StringOffset),
-      StringOffset not_found_exitOffset = default(StringOffset)) {
-    builder.StartTable(9);
+      StringOffset not_found_exitOffset = default(StringOffset),
+      Tryll.IntentMatchMode match_mode = Tryll.IntentMatchMode.NearestExample,
+      float margin = 0.0f,
+      bool per_class_thresholds = false,
+      StringOffset class_fieldOffset = default(StringOffset),
+      VectorOffset class_thresholdsOffset = default(VectorOffset),
+      StringOffset unsure_exitOffset = default(StringOffset),
+      StringOffset gate_filterOffset = default(StringOffset),
+      float probability_margin = 0.25f) {
+    builder.StartTable(17);
+    ClassifyIntentParams.AddProbabilityMargin(builder, probability_margin);
+    ClassifyIntentParams.AddGateFilter(builder, gate_filterOffset);
+    ClassifyIntentParams.AddUnsureExit(builder, unsure_exitOffset);
+    ClassifyIntentParams.AddClassThresholds(builder, class_thresholdsOffset);
+    ClassifyIntentParams.AddClassField(builder, class_fieldOffset);
+    ClassifyIntentParams.AddMargin(builder, margin);
     ClassifyIntentParams.AddNotFoundExit(builder, not_found_exitOffset);
     ClassifyIntentParams.AddFoundExit(builder, found_exitOffset);
     ClassifyIntentParams.AddDiagnosticTopk(builder, diagnostic_topk);
@@ -105,11 +168,13 @@ public struct ClassifyIntentParams : IFlatbufferObject
     ClassifyIntentParams.AddMetadataField(builder, metadata_fieldOffset);
     ClassifyIntentParams.AddInput(builder, inputOffset);
     ClassifyIntentParams.AddEmbeddedStringStorage(builder, embedded_string_storageOffset);
+    ClassifyIntentParams.AddPerClassThresholds(builder, per_class_thresholds);
+    ClassifyIntentParams.AddMatchMode(builder, match_mode);
     ClassifyIntentParams.AddNotifyClient(builder, notify_client);
     return ClassifyIntentParams.EndClassifyIntentParams(builder);
   }
 
-  public static void StartClassifyIntentParams(FlatBufferBuilder builder) { builder.StartTable(9); }
+  public static void StartClassifyIntentParams(FlatBufferBuilder builder) { builder.StartTable(17); }
   public static void AddEmbeddedStringStorage(FlatBufferBuilder builder, StringOffset embeddedStringStorageOffset) { builder.AddOffset(0, embeddedStringStorageOffset.Value, 0); }
   public static void AddInput(FlatBufferBuilder builder, StringOffset inputOffset) { builder.AddOffset(1, inputOffset.Value, 0); }
   public static void AddMetadataField(FlatBufferBuilder builder, StringOffset metadataFieldOffset) { builder.AddOffset(2, metadataFieldOffset.Value, 0); }
@@ -119,6 +184,19 @@ public struct ClassifyIntentParams : IFlatbufferObject
   public static void AddDiagnosticTopk(FlatBufferBuilder builder, int diagnosticTopk) { builder.AddInt(6, diagnosticTopk, 5); }
   public static void AddFoundExit(FlatBufferBuilder builder, StringOffset foundExitOffset) { builder.AddOffset(7, foundExitOffset.Value, 0); }
   public static void AddNotFoundExit(FlatBufferBuilder builder, StringOffset notFoundExitOffset) { builder.AddOffset(8, notFoundExitOffset.Value, 0); }
+  public static void AddMatchMode(FlatBufferBuilder builder, Tryll.IntentMatchMode matchMode) { builder.AddByte(9, (byte)matchMode, 0); }
+  public static void AddMargin(FlatBufferBuilder builder, float margin) { builder.AddFloat(10, margin, 0.0f); }
+  public static void AddPerClassThresholds(FlatBufferBuilder builder, bool perClassThresholds) { builder.AddBool(11, perClassThresholds, false); }
+  public static void AddClassField(FlatBufferBuilder builder, StringOffset classFieldOffset) { builder.AddOffset(12, classFieldOffset.Value, 0); }
+  public static void AddClassThresholds(FlatBufferBuilder builder, VectorOffset classThresholdsOffset) { builder.AddOffset(13, classThresholdsOffset.Value, 0); }
+  public static VectorOffset CreateClassThresholdsVector(FlatBufferBuilder builder, Offset<Tryll.NodeParams.ClassifyIntentClassThreshold>[] data) { builder.StartVector(4, data.Length, 4); for (int i = data.Length - 1; i >= 0; i--) builder.AddOffset(data[i].Value); return builder.EndVector(); }
+  public static VectorOffset CreateClassThresholdsVectorBlock(FlatBufferBuilder builder, Offset<Tryll.NodeParams.ClassifyIntentClassThreshold>[] data) { builder.StartVector(4, data.Length, 4); builder.Add(data); return builder.EndVector(); }
+  public static VectorOffset CreateClassThresholdsVectorBlock(FlatBufferBuilder builder, ArraySegment<Offset<Tryll.NodeParams.ClassifyIntentClassThreshold>> data) { builder.StartVector(4, data.Count, 4); builder.Add(data); return builder.EndVector(); }
+  public static VectorOffset CreateClassThresholdsVectorBlock(FlatBufferBuilder builder, IntPtr dataPtr, int sizeInBytes) { builder.StartVector(1, sizeInBytes, 1); builder.Add<Offset<Tryll.NodeParams.ClassifyIntentClassThreshold>>(dataPtr, sizeInBytes); return builder.EndVector(); }
+  public static void StartClassThresholdsVector(FlatBufferBuilder builder, int numElems) { builder.StartVector(4, numElems, 4); }
+  public static void AddUnsureExit(FlatBufferBuilder builder, StringOffset unsureExitOffset) { builder.AddOffset(14, unsureExitOffset.Value, 0); }
+  public static void AddGateFilter(FlatBufferBuilder builder, StringOffset gateFilterOffset) { builder.AddOffset(15, gateFilterOffset.Value, 0); }
+  public static void AddProbabilityMargin(FlatBufferBuilder builder, float probabilityMargin) { builder.AddFloat(16, probabilityMargin, 0.25f); }
   public static Offset<Tryll.NodeParams.ClassifyIntentParams> EndClassifyIntentParams(FlatBufferBuilder builder) {
     int o = builder.EndTable();
     return new Offset<Tryll.NodeParams.ClassifyIntentParams>(o);
@@ -138,6 +216,15 @@ public struct ClassifyIntentParams : IFlatbufferObject
     _o.DiagnosticTopk = this.DiagnosticTopk;
     _o.FoundExit = this.FoundExit;
     _o.NotFoundExit = this.NotFoundExit;
+    _o.MatchMode = this.MatchMode;
+    _o.Margin = this.Margin;
+    _o.PerClassThresholds = this.PerClassThresholds;
+    _o.ClassField = this.ClassField;
+    _o.ClassThresholds = new List<Tryll.NodeParams.ClassifyIntentClassThresholdT>();
+    for (var _j = 0; _j < this.ClassThresholdsLength; ++_j) {_o.ClassThresholds.Add(this.ClassThresholds(_j).HasValue ? this.ClassThresholds(_j).Value.UnPack() : null);}
+    _o.UnsureExit = this.UnsureExit;
+    _o.GateFilter = this.GateFilter;
+    _o.ProbabilityMargin = this.ProbabilityMargin;
   }
   public static Offset<Tryll.NodeParams.ClassifyIntentParams> Pack(FlatBufferBuilder builder, ClassifyIntentParamsT _o) {
     if (_o == null) return default(Offset<Tryll.NodeParams.ClassifyIntentParams>);
@@ -147,6 +234,15 @@ public struct ClassifyIntentParams : IFlatbufferObject
     var _filter = _o.Filter == null ? default(StringOffset) : builder.CreateString(_o.Filter);
     var _found_exit = _o.FoundExit == null ? default(StringOffset) : builder.CreateString(_o.FoundExit);
     var _not_found_exit = _o.NotFoundExit == null ? default(StringOffset) : builder.CreateString(_o.NotFoundExit);
+    var _class_field = _o.ClassField == null ? default(StringOffset) : builder.CreateString(_o.ClassField);
+    var _class_thresholds = default(VectorOffset);
+    if (_o.ClassThresholds != null) {
+      var __class_thresholds = new Offset<Tryll.NodeParams.ClassifyIntentClassThreshold>[_o.ClassThresholds.Count];
+      for (var _j = 0; _j < __class_thresholds.Length; ++_j) { __class_thresholds[_j] = Tryll.NodeParams.ClassifyIntentClassThreshold.Pack(builder, _o.ClassThresholds[_j]); }
+      _class_thresholds = CreateClassThresholdsVector(builder, __class_thresholds);
+    }
+    var _unsure_exit = _o.UnsureExit == null ? default(StringOffset) : builder.CreateString(_o.UnsureExit);
+    var _gate_filter = _o.GateFilter == null ? default(StringOffset) : builder.CreateString(_o.GateFilter);
     return CreateClassifyIntentParams(
       builder,
       _embedded_string_storage,
@@ -157,7 +253,15 @@ public struct ClassifyIntentParams : IFlatbufferObject
       _o.NotifyClient,
       _o.DiagnosticTopk,
       _found_exit,
-      _not_found_exit);
+      _not_found_exit,
+      _o.MatchMode,
+      _o.Margin,
+      _o.PerClassThresholds,
+      _class_field,
+      _class_thresholds,
+      _unsure_exit,
+      _gate_filter,
+      _o.ProbabilityMargin);
   }
 }
 
@@ -172,6 +276,14 @@ public class ClassifyIntentParamsT
   public int DiagnosticTopk { get; set; }
   public string FoundExit { get; set; }
   public string NotFoundExit { get; set; }
+  public Tryll.IntentMatchMode MatchMode { get; set; }
+  public float Margin { get; set; }
+  public bool PerClassThresholds { get; set; }
+  public string ClassField { get; set; }
+  public List<Tryll.NodeParams.ClassifyIntentClassThresholdT> ClassThresholds { get; set; }
+  public string UnsureExit { get; set; }
+  public string GateFilter { get; set; }
+  public float ProbabilityMargin { get; set; }
 
   public ClassifyIntentParamsT() {
     this.EmbeddedStringStorage = null;
@@ -183,6 +295,14 @@ public class ClassifyIntentParamsT
     this.DiagnosticTopk = 5;
     this.FoundExit = null;
     this.NotFoundExit = null;
+    this.MatchMode = Tryll.IntentMatchMode.NearestExample;
+    this.Margin = 0.0f;
+    this.PerClassThresholds = false;
+    this.ClassField = null;
+    this.ClassThresholds = null;
+    this.UnsureExit = null;
+    this.GateFilter = null;
+    this.ProbabilityMargin = 0.25f;
   }
 }
 
@@ -201,6 +321,14 @@ static public class ClassifyIntentParamsVerify
       && verifier.VerifyField(tablePos, 16 /*DiagnosticTopk*/, 4 /*int*/, 4, false)
       && verifier.VerifyString(tablePos, 18 /*FoundExit*/, false)
       && verifier.VerifyString(tablePos, 20 /*NotFoundExit*/, false)
+      && verifier.VerifyField(tablePos, 22 /*MatchMode*/, 1 /*Tryll.IntentMatchMode*/, 1, false)
+      && verifier.VerifyField(tablePos, 24 /*Margin*/, 4 /*float*/, 4, false)
+      && verifier.VerifyField(tablePos, 26 /*PerClassThresholds*/, 1 /*bool*/, 1, false)
+      && verifier.VerifyString(tablePos, 28 /*ClassField*/, false)
+      && verifier.VerifyVectorOfTables(tablePos, 30 /*ClassThresholds*/, Tryll.NodeParams.ClassifyIntentClassThresholdVerify.Verify, false)
+      && verifier.VerifyString(tablePos, 32 /*UnsureExit*/, false)
+      && verifier.VerifyString(tablePos, 34 /*GateFilter*/, false)
+      && verifier.VerifyField(tablePos, 36 /*ProbabilityMargin*/, 4 /*float*/, 4, false)
       && verifier.VerifyTableEnd(tablePos);
   }
 }

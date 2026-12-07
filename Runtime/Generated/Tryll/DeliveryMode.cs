@@ -62,14 +62,36 @@ public struct DeliveryMode : IFlatbufferObject
   /// Multiplies the profile speed while the mode is active, 0.5-2.0.
   /// Ignored (must stay 1.0) on models without speed control.
   public float SpeedScale { get { int o = __p.__offset(12); return o != 0 ? __p.bb.GetFloat(o + __p.bb_pos) : (float)1.0f; } }
+  /// Lingotion: one of the voice's emotions (TtsCapabilitiesInfo.emotions,
+  /// e.g. "Rage", "Grief"). Intensity below 1 mixes it with the voice's
+  /// neutral emotion. Empty = neutral delivery.
+  public string Emotion { get { int o = __p.__offset(14); return o != 0 ? __p.__string(o + __p.bb_pos) : null; } }
+#if ENABLE_SPAN_T
+  public Span<byte> GetEmotionBytes() { return __p.__vector_as_span<byte>(14, 1); }
+#else
+  public ArraySegment<byte>? GetEmotionBytes() { return __p.__vector_as_arraysegment(14); }
+#endif
+  public byte[] GetEmotionArray() { return __p.__vector_as_array<byte>(14); }
+  /// Multiplies the profile loudness while the mode is active, 0.5-2.0.
+  /// Ignored (must stay 1.0) on models without loudness control.
+  public float LoudnessScale { get { int o = __p.__offset(16); return o != 0 ? __p.bb.GetFloat(o + __p.bb_pos) : (float)1.0f; } }
+  /// Least silence between two sentences while the mode is active, in ms at
+  /// speed 1.0, 0-2000. Negative = use the profile's sentence_gap_ms.
+  public float SentenceGapMs { get { int o = __p.__offset(18); return o != 0 ? __p.bb.GetFloat(o + __p.bb_pos) : (float)-1.0f; } }
 
   public static Offset<Tryll.DeliveryMode> CreateDeliveryMode(FlatBufferBuilder builder,
       StringOffset nameOffset = default(StringOffset),
       StringOffset reference_voiceOffset = default(StringOffset),
       StringOffset instructionOffset = default(StringOffset),
       float expressiveness = -1.0f,
-      float speed_scale = 1.0f) {
-    builder.StartTable(5);
+      float speed_scale = 1.0f,
+      StringOffset emotionOffset = default(StringOffset),
+      float loudness_scale = 1.0f,
+      float sentence_gap_ms = -1.0f) {
+    builder.StartTable(8);
+    DeliveryMode.AddSentenceGapMs(builder, sentence_gap_ms);
+    DeliveryMode.AddLoudnessScale(builder, loudness_scale);
+    DeliveryMode.AddEmotion(builder, emotionOffset);
     DeliveryMode.AddSpeedScale(builder, speed_scale);
     DeliveryMode.AddExpressiveness(builder, expressiveness);
     DeliveryMode.AddInstruction(builder, instructionOffset);
@@ -78,12 +100,15 @@ public struct DeliveryMode : IFlatbufferObject
     return DeliveryMode.EndDeliveryMode(builder);
   }
 
-  public static void StartDeliveryMode(FlatBufferBuilder builder) { builder.StartTable(5); }
+  public static void StartDeliveryMode(FlatBufferBuilder builder) { builder.StartTable(8); }
   public static void AddName(FlatBufferBuilder builder, StringOffset nameOffset) { builder.AddOffset(0, nameOffset.Value, 0); }
   public static void AddReferenceVoice(FlatBufferBuilder builder, StringOffset referenceVoiceOffset) { builder.AddOffset(1, referenceVoiceOffset.Value, 0); }
   public static void AddInstruction(FlatBufferBuilder builder, StringOffset instructionOffset) { builder.AddOffset(2, instructionOffset.Value, 0); }
   public static void AddExpressiveness(FlatBufferBuilder builder, float expressiveness) { builder.AddFloat(3, expressiveness, -1.0f); }
   public static void AddSpeedScale(FlatBufferBuilder builder, float speedScale) { builder.AddFloat(4, speedScale, 1.0f); }
+  public static void AddEmotion(FlatBufferBuilder builder, StringOffset emotionOffset) { builder.AddOffset(5, emotionOffset.Value, 0); }
+  public static void AddLoudnessScale(FlatBufferBuilder builder, float loudnessScale) { builder.AddFloat(6, loudnessScale, 1.0f); }
+  public static void AddSentenceGapMs(FlatBufferBuilder builder, float sentenceGapMs) { builder.AddFloat(7, sentenceGapMs, -1.0f); }
   public static Offset<Tryll.DeliveryMode> EndDeliveryMode(FlatBufferBuilder builder) {
     int o = builder.EndTable();
     builder.Required(o, 4);  // name
@@ -100,19 +125,26 @@ public struct DeliveryMode : IFlatbufferObject
     _o.Instruction = this.Instruction;
     _o.Expressiveness = this.Expressiveness;
     _o.SpeedScale = this.SpeedScale;
+    _o.Emotion = this.Emotion;
+    _o.LoudnessScale = this.LoudnessScale;
+    _o.SentenceGapMs = this.SentenceGapMs;
   }
   public static Offset<Tryll.DeliveryMode> Pack(FlatBufferBuilder builder, DeliveryModeT _o) {
     if (_o == null) return default(Offset<Tryll.DeliveryMode>);
     var _name = _o.Name == null ? default(StringOffset) : builder.CreateString(_o.Name);
     var _reference_voice = _o.ReferenceVoice == null ? default(StringOffset) : builder.CreateString(_o.ReferenceVoice);
     var _instruction = _o.Instruction == null ? default(StringOffset) : builder.CreateString(_o.Instruction);
+    var _emotion = _o.Emotion == null ? default(StringOffset) : builder.CreateString(_o.Emotion);
     return CreateDeliveryMode(
       builder,
       _name,
       _reference_voice,
       _instruction,
       _o.Expressiveness,
-      _o.SpeedScale);
+      _o.SpeedScale,
+      _emotion,
+      _o.LoudnessScale,
+      _o.SentenceGapMs);
   }
 }
 
@@ -123,6 +155,9 @@ public class DeliveryModeT
   public string Instruction { get; set; }
   public float Expressiveness { get; set; }
   public float SpeedScale { get; set; }
+  public string Emotion { get; set; }
+  public float LoudnessScale { get; set; }
+  public float SentenceGapMs { get; set; }
 
   public DeliveryModeT() {
     this.Name = null;
@@ -130,6 +165,9 @@ public class DeliveryModeT
     this.Instruction = null;
     this.Expressiveness = -1.0f;
     this.SpeedScale = 1.0f;
+    this.Emotion = null;
+    this.LoudnessScale = 1.0f;
+    this.SentenceGapMs = -1.0f;
   }
 }
 
@@ -144,6 +182,9 @@ static public class DeliveryModeVerify
       && verifier.VerifyString(tablePos, 8 /*Instruction*/, false)
       && verifier.VerifyField(tablePos, 10 /*Expressiveness*/, 4 /*float*/, 4, false)
       && verifier.VerifyField(tablePos, 12 /*SpeedScale*/, 4 /*float*/, 4, false)
+      && verifier.VerifyString(tablePos, 14 /*Emotion*/, false)
+      && verifier.VerifyField(tablePos, 16 /*LoudnessScale*/, 4 /*float*/, 4, false)
+      && verifier.VerifyField(tablePos, 18 /*SentenceGapMs*/, 4 /*float*/, 4, false)
       && verifier.VerifyTableEnd(tablePos);
   }
 }

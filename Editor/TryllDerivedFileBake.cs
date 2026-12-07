@@ -16,9 +16,10 @@ using Debug = UnityEngine.Debug;
 namespace Tryll.Client.Editor
 {
     /// <summary>
-    /// Runs <c>tryll_server --bake</c> on the project storage before a Windows player
-    /// build, so every knowledge base's <c>.usearch</c>, <c>.bm25</c> and
-    /// <c>.bake.json</c>, and every speech model's <c>bpe.vocab</c>, exist when
+    /// Runs <c>tryll_server --bake</c> on the project storage before a Windows or macOS
+    /// player build (from an editor on the same OS), so every knowledge base's
+    /// <c>.usearch</c>, <c>.bm25</c>, <c>.bake.json</c> and label heads (<c>.head</c>), and
+    /// every speech model's <c>bpe.vocab</c>, exist when
     /// <see cref="TryllServerBuildPostprocessor"/> stages storage. A packaged game
     /// (Client Prod) only loads these files, so any bake failure fails the build.
     ///
@@ -33,13 +34,18 @@ namespace Tryll.Client.Editor
         public void OnPreprocessBuild(BuildReport report)
         {
             var platform = report.summary.platform;
-            if (platform != BuildTarget.StandaloneWindows64 && platform != BuildTarget.StandaloneWindows)
+            if (!TryllPlayerBuildPlatform.IsTryllPlayerTarget(platform))
+                return;
+            if (TryllPlayerBuildPlatform.SkipsCrossOsBuildWithoutServer(platform, logWarning: false))
                 return;
 
-#if !UNITY_EDITOR_WIN
+            // The bake runs this editor's server, so the player OS must be the editor OS.
+            TryllPlayerBuildPlatform.FailIfUnsupported(platform, report.summary.outputPath);
+
+#if !(UNITY_EDITOR_WIN || UNITY_EDITOR_OSX)
             throw new BuildFailedException(
-                "[Tryll] Knowledge base indexes are baked by the bundled Windows server, which " +
-                "only runs in a Windows editor. Build the Windows player from a Windows editor.");
+                "[Tryll] Knowledge base indexes are baked by the Tryll server, which runs in " +
+                "Windows and macOS editors only.");
 #else
             TryllRuntimeSettings.EnsureSavedProjectId();
             var settings = TryllRuntimeSettings.Load();
@@ -52,13 +58,16 @@ namespace Tryll.Client.Editor
                 Debug.LogWarning(msg);
                 return;
             }
+            TryllPlatform.MakeExecutable(exe);
 
             string userCatalog = settings != null ? settings.ResolveUserModelsCatalogForLaunch() : string.Empty;
             if (!string.IsNullOrEmpty(userCatalog) && !File.Exists(userCatalog))
                 userCatalog = string.Empty;
             string args = TryllServerProcess.BuildLaunchArguments(
                 0,
-                settings != null ? settings.LlamaCppBackendCliValue() : "vulkan",
+                settings != null
+                    ? settings.LlamaCppBackendCliValue()
+                    : TryllRuntimeSettings.LlamaCppBackendCliValue(TryllLlamaCppBackend.Vulkan, TryllPlatform.IsMacOS),
                 settings != null
                     ? settings.ResolveSaveDataFolderForLaunch()
                     : TryllRuntimeSettings.ResolveSaveDataFolderForLaunch(string.Empty),

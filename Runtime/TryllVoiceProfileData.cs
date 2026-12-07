@@ -57,6 +57,20 @@ namespace Tryll.Client
         [Range(0.5f, 2f)]
         public float SpeedScale = 1f;
 
+        [Tooltip("Lingotion: one of the voice's emotions (Rage, Grief, ...). Intensity below 1 " +
+                 "mixes it with the voice's neutral emotion. Empty = neutral delivery.")]
+        public string Emotion = string.Empty;
+
+        [Tooltip("Multiplies the profile loudness while the mode is active, 0.5-2.0. Must stay " +
+                 "1.0 on models without loudness control (every family except Lingotion).")]
+        [Range(0.5f, 2f)]
+        public float LoudnessScale = 1f;
+
+        [Tooltip("Least silence between two sentences while the mode is active, in ms at speed " +
+                 "1.0 (0-2000). -1 = use the profile's Sentence Gap. Divided by the effective speed.")]
+        [Range(-1f, 2000f)]
+        public float SentenceGapMs = -1f;
+
         /// <summary>Deep copy.</summary>
         public TryllDeliveryMode Clone() => (TryllDeliveryMode)MemberwiseClone();
 
@@ -68,6 +82,9 @@ namespace Tryll.Client
             Instruction    = NullIfEmpty(Instruction),
             Expressiveness = Expressiveness,
             SpeedScale     = SpeedScale,
+            Emotion        = NullIfEmpty(Emotion),
+            LoudnessScale  = LoudnessScale,
+            SentenceGapMs  = SentenceGapMs,
         };
 
         /// <summary>Build from the wire form (tests, tooling).</summary>
@@ -81,6 +98,9 @@ namespace Tryll.Client
                 Instruction    = wire.Instruction ?? string.Empty,
                 Expressiveness = wire.Expressiveness,
                 SpeedScale     = wire.SpeedScale,
+                Emotion        = wire.Emotion ?? string.Empty,
+                LoudnessScale  = wire.LoudnessScale,
+                SentenceGapMs  = wire.SentenceGapMs,
             };
         }
 
@@ -127,6 +147,17 @@ namespace Tryll.Client
                  "control (Orpheus, Maya1, Qwen3-TTS).")]
         [Range(0.1f, 3f)]
         public float Speed = 1f;
+
+        [Tooltip("Output volume multiplier. 1.0 = native. Must stay 1.0 on models without " +
+                 "loudness control (every family except Lingotion).")]
+        [Range(0.1f, 2f)]
+        public float Loudness = 1f;
+
+        [Tooltip("Least silence between two sentences, in ms at speed 1.0 (0-2000). The server " +
+                 "adds only what the sentence's own ending silence lacks, and nothing after the " +
+                 "last sentence. Divided by the effective speed. 0 = no padding. All TTS models.")]
+        [Range(0f, 2000f)]
+        public float SentenceGapMs = 400f;
 
         [Tooltip("Language for multilingual models that pick it per call. Empty = session locale, " +
                  "then the model default. Rejected on models with a fixed language.")]
@@ -182,6 +213,8 @@ namespace Tryll.Client
                 EmitVisemes         = EmitVisemes,
                 DeliveryModes       = modes,
                 DefaultDeliveryMode = TryllDeliveryMode.NullIfEmpty(DefaultDeliveryMode),
+                Loudness            = Loudness,
+                SentenceGapMs       = SentenceGapMs,
             };
         }
 
@@ -201,6 +234,8 @@ namespace Tryll.Client
                 Prepare             = (TryllVoicePreparation)(byte)wire.Prepare,
                 EmitVisemes         = wire.EmitVisemes,
                 DefaultDeliveryMode = wire.DefaultDeliveryMode ?? string.Empty,
+                Loudness            = wire.Loudness,
+                SentenceGapMs       = wire.SentenceGapMs,
             };
             if (wire.DeliveryModes != null)
                 foreach (var m in wire.DeliveryModes)

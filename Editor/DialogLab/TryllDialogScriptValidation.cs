@@ -91,6 +91,7 @@ namespace Tryll.Client.Editor
             if (check == null || !check.Enabled) return true;
 
             bool needsGraph = check is TryllIntentIsCheck || check is TryllIntentNotFoundCheck
+                || check is TryllIntentUnsureCheck
                 || check is TryllAttributeEqualsCheck || check is TryllAttributeInRangeCheck
                 || check is TryllCallsToolCheck || check is TryllCallsNoToolCheck;
             if (seeded && needsGraph)
@@ -122,6 +123,7 @@ namespace Tryll.Client.Editor
                     return false;
                 case TryllIntentIsCheck c when (c.Node ?? "").IndexOf('|') >= 0 || (c.Intent ?? "").IndexOf('|') >= 0:
                 case TryllIntentNotFoundCheck n when (n.Node ?? "").IndexOf('|') >= 0:
+                case TryllIntentUnsureCheck u when (u.Node ?? "").IndexOf('|') >= 0:
                     error = $"{prefix}: intent check names must not contain \"|\".";
                     return false;
                 case TryllAttributeEqualsCheck c when string.IsNullOrWhiteSpace(c.Name):
@@ -182,6 +184,7 @@ namespace Tryll.Client.Editor
                     bool expectNotFound;
                     if (check is TryllIntentIsCheck isCheck) { node = isCheck.Node; intent = isCheck.Intent; expectNotFound = false; }
                     else if (check is TryllIntentNotFoundCheck nf) { node = nf.Node; expectNotFound = true; }
+                    else if (check is TryllIntentUnsureCheck unsure) { node = unsure.Node; expectNotFound = true; }
                     else continue;
 
                     if (!string.IsNullOrEmpty(node) && !nodeNames.Contains(node))

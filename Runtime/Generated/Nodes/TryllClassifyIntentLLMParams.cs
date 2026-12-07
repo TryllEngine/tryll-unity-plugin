@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllClassifyIntentLLMParams {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -27,7 +27,7 @@ namespace Tryll.Client
         public override TryllNodeType NodeType => TryllNodeType.ClassifyIntentLLM;
 
         /// <summary>Reference page of this node type, opened by the editor's help button.</summary>
-        public override string DocsUrl => "https://docs.tryllengine.com/v0.10/reference/nodes/classify-intent-llm.html";
+        public override string DocsUrl => "https://docs.tryllengine.com/v0.11/reference/nodes/classify-intent-llm.html";
 
         [TryllGroup("Input", First = true)]
         [Tooltip("Text to classify: the player's message or an earlier node's output. Empty = the player's message.")]

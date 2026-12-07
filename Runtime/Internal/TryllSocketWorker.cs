@@ -80,7 +80,17 @@ namespace Tryll.Client.Internal
                 var connectTask = tcp.ConnectAsync(_host, _port);
                 try
                 {
-                    if (!connectTask.Wait(ConnectTimeoutMs))
+                    // Wait in slices and watch _stop. Stop() joins this thread, and
+                    // closing the socket does not always complete a pending
+                    // ConnectAsync: in the macOS Editor a Stop() that landed here
+                    // waited out the whole ConnectTimeoutMs.
+                    var connectWait = System.Diagnostics.Stopwatch.StartNew();
+                    bool connectDone = false;
+                    while (!_stop && !connectDone && connectWait.ElapsedMilliseconds < ConnectTimeoutMs)
+                        connectDone = connectTask.Wait(PollIntervalMs);
+                    if (_stop)
+                        return;
+                    if (!connectDone)
                     {
                         Enqueue(new TryllConnEvent
                         {

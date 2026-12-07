@@ -14,7 +14,10 @@ using global::System.Collections.Generic;
 using global::Google.FlatBuffers;
 
 /// Delete a downloaded model's files from disk and drop its downloads.json entry.
-/// No-op (still Ack) if the model is not on disk. Responds with Ack.
+/// No-op (still Ack) if the model is not on disk. For a Lingotion voice
+/// (ModelInfo.provider "lingotion") it deletes the voice from the Lingotion
+/// folder and removes the model from the list; files other voices still need
+/// are kept. Responds with Ack.
 public struct DeleteModelRequest : IFlatbufferObject
 {
   private Table __p;

@@ -11,7 +11,7 @@ using Tryll;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_ClientCodec_Rpc_gen {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -209,6 +209,14 @@ namespace Tryll.Client.Internal
                 return msg.BodyAsSetAgentVoiceRequest().RequestId;
             case MessageBody.SetAgentDeliveryModeRequest:
                 return msg.BodyAsSetAgentDeliveryModeRequest().RequestId;
+            case MessageBody.ImportLingotionPackRequest:
+                return msg.BodyAsImportLingotionPackRequest().RequestId;
+            case MessageBody.ImportLingotionPackResponse:
+                return msg.BodyAsImportLingotionPackResponse().RequestId;
+            case MessageBody.GetLingotionStatusRequest:
+                return msg.BodyAsGetLingotionStatusRequest().RequestId;
+            case MessageBody.GetLingotionStatusResponse:
+                return msg.BodyAsGetLingotionStatusResponse().RequestId;
             default:
                 return 0;
             }
@@ -332,6 +340,10 @@ namespace Tryll.Client.Internal
                 return MessageBody.Ack;
             case MessageBody.SetAgentDeliveryModeRequest:
                 return MessageBody.Ack;
+            case MessageBody.ImportLingotionPackRequest:
+                return MessageBody.ImportLingotionPackResponse;
+            case MessageBody.GetLingotionStatusRequest:
+                return MessageBody.GetLingotionStatusResponse;
             default:
                 return MessageBody.NONE;
             }
@@ -404,6 +416,8 @@ namespace Tryll.Client.Internal
             case MessageBody.LoadDialogRequest:
             case MessageBody.SetAgentVoiceRequest:
             case MessageBody.SetAgentDeliveryModeRequest:
+            case MessageBody.ImportLingotionPackRequest:
+            case MessageBody.GetLingotionStatusRequest:
                 return true;
             default:
                 return false;

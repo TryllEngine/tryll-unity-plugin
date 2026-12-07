@@ -17,7 +17,7 @@ public enum NotifyClient : byte
   Disabled = 0,
   /// Emit only on the found path (former notify_client=true).
   OnFound = 1,
-  /// Emit on found and every not_found path (empty input, score failure, reject).
+  /// Emit on found, unsure, and every not_found path.
   Always = 2,
 };
 

@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllPauseParams {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -27,7 +27,7 @@ namespace Tryll.Client
         public override TryllNodeType NodeType => TryllNodeType.Pause;
 
         /// <summary>Reference page of this node type, opened by the editor's help button.</summary>
-        public override string DocsUrl => "https://docs.tryllengine.com/v0.10/reference/nodes/pause.html";
+        public override string DocsUrl => "https://docs.tryllengine.com/v0.11/reference/nodes/pause.html";
 
         [TryllGroup("Behavior", First = true)]
         [Tooltip("How long to wait for the game to resume, in ms. 0 = forever. Set a limit unless the game always resumes.")]

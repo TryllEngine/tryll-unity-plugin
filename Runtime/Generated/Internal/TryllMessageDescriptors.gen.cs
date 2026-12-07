@@ -15,7 +15,7 @@ using Tryll;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllMessageDescriptors_gen {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -1343,6 +1343,58 @@ namespace Tryll.Client.Internal
                     MessageBody.Ack,
                     MessageBody.NONE,
                     MessageBody.NONE,
+                    "",
+                    "")
+            },
+            {
+                MessageBody.ImportLingotionPackRequest,
+                new TryllMessageDescriptor(
+                    MessageBody.ImportLingotionPackRequest,
+                    "ImportLingotionPackRequest",
+                    true,
+                    null,
+                    MessageBody.ImportLingotionPackResponse,
+                    MessageBody.NONE,
+                    MessageBody.NONE,
+                    "",
+                    "")
+            },
+            {
+                MessageBody.ImportLingotionPackResponse,
+                new TryllMessageDescriptor(
+                    MessageBody.ImportLingotionPackResponse,
+                    "ImportLingotionPackResponse",
+                    false,
+                    null,
+                    MessageBody.NONE,
+                    MessageBody.NONE,
+                    MessageBody.ImportLingotionPackRequest,
+                    "",
+                    "")
+            },
+            {
+                MessageBody.GetLingotionStatusRequest,
+                new TryllMessageDescriptor(
+                    MessageBody.GetLingotionStatusRequest,
+                    "GetLingotionStatusRequest",
+                    true,
+                    null,
+                    MessageBody.GetLingotionStatusResponse,
+                    MessageBody.NONE,
+                    MessageBody.NONE,
+                    "",
+                    "")
+            },
+            {
+                MessageBody.GetLingotionStatusResponse,
+                new TryllMessageDescriptor(
+                    MessageBody.GetLingotionStatusResponse,
+                    "GetLingotionStatusResponse",
+                    false,
+                    null,
+                    MessageBody.NONE,
+                    MessageBody.NONE,
+                    MessageBody.GetLingotionStatusRequest,
                     "",
                     "")
             },

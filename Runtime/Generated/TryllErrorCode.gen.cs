@@ -8,7 +8,7 @@
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllErrorCode_gen {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -126,6 +126,12 @@ namespace Tryll.Client
         EngineNotAvailable = 6008,
         /// <summary>This deployment mode does not download or delete models. Client Prod ships every model with the game and rejects both requests.</summary>
         ModelManagementDisabled = 6009,
+        /// <summary>Lingotion voices are not available on this server: the project set no Lingotion folder, the server was built without Lingotion, or thespeon.dll failed to load. The message says which.</summary>
+        LingotionUnavailable = 6010,
+        /// <summary>Lingotion's library refused an import or delete (for example a damaged or outdated .lingotion pack, or a file conflict). The message is its reason.</summary>
+        LingotionOperationFailed = 6011,
+        /// <summary>The model is in use by an agent, so it cannot be deleted. Destroy the agents that use it first.</summary>
+        ModelInUse = 6012,
         /// <summary>Requested StringStorage name is empty, malformed, or not found on destroy.</summary>
         InvalidStringStorageName = 7001,
         /// <summary>StringStorage with this name is already registered for the session.</summary>

@@ -38,6 +38,12 @@ public struct TtsCapabilitiesInfo : IFlatbufferObject
   /// Number of speaker ids (VoiceProfile.speaker_id is 0..num_speakers-1).
   /// 0 = not advertised by the catalog.
   public int NumSpeakers { get { int o = __p.__offset(20); return o != 0 ? __p.bb.GetInt(o + __p.bb_pos) : (int)0; } }
+  /// Accepts VoiceProfile.loudness / DeliveryMode.loudness_scale (Lingotion).
+  public bool Loudness { get { int o = __p.__offset(22); return o != 0 ? 0!=__p.bb.Get(o + __p.bb_pos) : (bool)false; } }
+  /// Named emotions a delivery mode may set (DeliveryMode.emotion). Empty when
+  /// the model has no emotion control.
+  public Tryll.TtsEmotionInfo? Emotions(int j) { int o = __p.__offset(24); return o != 0 ? (Tryll.TtsEmotionInfo?)(new Tryll.TtsEmotionInfo()).__assign(__p.__indirect(__p.__vector(o) + j * 4), __p.bb) : null; }
+  public int EmotionsLength { get { int o = __p.__offset(24); return o != 0 ? __p.__vector_len(o) : 0; } }
 
   public static Offset<Tryll.TtsCapabilitiesInfo> CreateTtsCapabilitiesInfo(FlatBufferBuilder builder,
       bool voice_description = false,
@@ -48,11 +54,15 @@ public struct TtsCapabilitiesInfo : IFlatbufferObject
       VectorOffset voice_presetsOffset = default(VectorOffset),
       VectorOffset inline_tagsOffset = default(VectorOffset),
       bool expressiveness = false,
-      int num_speakers = 0) {
-    builder.StartTable(9);
+      int num_speakers = 0,
+      bool loudness = false,
+      VectorOffset emotionsOffset = default(VectorOffset)) {
+    builder.StartTable(11);
+    TtsCapabilitiesInfo.AddEmotions(builder, emotionsOffset);
     TtsCapabilitiesInfo.AddNumSpeakers(builder, num_speakers);
     TtsCapabilitiesInfo.AddInlineTags(builder, inline_tagsOffset);
     TtsCapabilitiesInfo.AddVoicePresets(builder, voice_presetsOffset);
+    TtsCapabilitiesInfo.AddLoudness(builder, loudness);
     TtsCapabilitiesInfo.AddExpressiveness(builder, expressiveness);
     TtsCapabilitiesInfo.AddLanguagePerCall(builder, language_per_call);
     TtsCapabilitiesInfo.AddSpeed(builder, speed);
@@ -62,7 +72,7 @@ public struct TtsCapabilitiesInfo : IFlatbufferObject
     return TtsCapabilitiesInfo.EndTtsCapabilitiesInfo(builder);
   }
 
-  public static void StartTtsCapabilitiesInfo(FlatBufferBuilder builder) { builder.StartTable(9); }
+  public static void StartTtsCapabilitiesInfo(FlatBufferBuilder builder) { builder.StartTable(11); }
   public static void AddVoiceDescription(FlatBufferBuilder builder, bool voiceDescription) { builder.AddBool(0, voiceDescription, false); }
   public static void AddDeliveryInstruction(FlatBufferBuilder builder, bool deliveryInstruction) { builder.AddBool(1, deliveryInstruction, false); }
   public static void AddReferenceVoice(FlatBufferBuilder builder, bool referenceVoice) { builder.AddBool(2, referenceVoice, false); }
@@ -82,6 +92,13 @@ public struct TtsCapabilitiesInfo : IFlatbufferObject
   public static void StartInlineTagsVector(FlatBufferBuilder builder, int numElems) { builder.StartVector(4, numElems, 4); }
   public static void AddExpressiveness(FlatBufferBuilder builder, bool expressiveness) { builder.AddBool(7, expressiveness, false); }
   public static void AddNumSpeakers(FlatBufferBuilder builder, int numSpeakers) { builder.AddInt(8, numSpeakers, 0); }
+  public static void AddLoudness(FlatBufferBuilder builder, bool loudness) { builder.AddBool(9, loudness, false); }
+  public static void AddEmotions(FlatBufferBuilder builder, VectorOffset emotionsOffset) { builder.AddOffset(10, emotionsOffset.Value, 0); }
+  public static VectorOffset CreateEmotionsVector(FlatBufferBuilder builder, Offset<Tryll.TtsEmotionInfo>[] data) { builder.StartVector(4, data.Length, 4); for (int i = data.Length - 1; i >= 0; i--) builder.AddOffset(data[i].Value); return builder.EndVector(); }
+  public static VectorOffset CreateEmotionsVectorBlock(FlatBufferBuilder builder, Offset<Tryll.TtsEmotionInfo>[] data) { builder.StartVector(4, data.Length, 4); builder.Add(data); return builder.EndVector(); }
+  public static VectorOffset CreateEmotionsVectorBlock(FlatBufferBuilder builder, ArraySegment<Offset<Tryll.TtsEmotionInfo>> data) { builder.StartVector(4, data.Count, 4); builder.Add(data); return builder.EndVector(); }
+  public static VectorOffset CreateEmotionsVectorBlock(FlatBufferBuilder builder, IntPtr dataPtr, int sizeInBytes) { builder.StartVector(1, sizeInBytes, 1); builder.Add<Offset<Tryll.TtsEmotionInfo>>(dataPtr, sizeInBytes); return builder.EndVector(); }
+  public static void StartEmotionsVector(FlatBufferBuilder builder, int numElems) { builder.StartVector(4, numElems, 4); }
   public static Offset<Tryll.TtsCapabilitiesInfo> EndTtsCapabilitiesInfo(FlatBufferBuilder builder) {
     int o = builder.EndTable();
     return new Offset<Tryll.TtsCapabilitiesInfo>(o);
@@ -103,6 +120,9 @@ public struct TtsCapabilitiesInfo : IFlatbufferObject
     for (var _j = 0; _j < this.InlineTagsLength; ++_j) {_o.InlineTags.Add(this.InlineTags(_j).HasValue ? this.InlineTags(_j).Value.UnPack() : null);}
     _o.Expressiveness = this.Expressiveness;
     _o.NumSpeakers = this.NumSpeakers;
+    _o.Loudness = this.Loudness;
+    _o.Emotions = new List<Tryll.TtsEmotionInfoT>();
+    for (var _j = 0; _j < this.EmotionsLength; ++_j) {_o.Emotions.Add(this.Emotions(_j).HasValue ? this.Emotions(_j).Value.UnPack() : null);}
   }
   public static Offset<Tryll.TtsCapabilitiesInfo> Pack(FlatBufferBuilder builder, TtsCapabilitiesInfoT _o) {
     if (_o == null) return default(Offset<Tryll.TtsCapabilitiesInfo>);
@@ -118,6 +138,12 @@ public struct TtsCapabilitiesInfo : IFlatbufferObject
       for (var _j = 0; _j < __inline_tags.Length; ++_j) { __inline_tags[_j] = Tryll.TtsInlineTagInfo.Pack(builder, _o.InlineTags[_j]); }
       _inline_tags = CreateInlineTagsVector(builder, __inline_tags);
     }
+    var _emotions = default(VectorOffset);
+    if (_o.Emotions != null) {
+      var __emotions = new Offset<Tryll.TtsEmotionInfo>[_o.Emotions.Count];
+      for (var _j = 0; _j < __emotions.Length; ++_j) { __emotions[_j] = Tryll.TtsEmotionInfo.Pack(builder, _o.Emotions[_j]); }
+      _emotions = CreateEmotionsVector(builder, __emotions);
+    }
     return CreateTtsCapabilitiesInfo(
       builder,
       _o.VoiceDescription,
@@ -128,7 +154,9 @@ public struct TtsCapabilitiesInfo : IFlatbufferObject
       _voice_presets,
       _inline_tags,
       _o.Expressiveness,
-      _o.NumSpeakers);
+      _o.NumSpeakers,
+      _o.Loudness,
+      _emotions);
   }
 }
 
@@ -143,6 +171,8 @@ public class TtsCapabilitiesInfoT
   public List<Tryll.TtsInlineTagInfoT> InlineTags { get; set; }
   public bool Expressiveness { get; set; }
   public int NumSpeakers { get; set; }
+  public bool Loudness { get; set; }
+  public List<Tryll.TtsEmotionInfoT> Emotions { get; set; }
 
   public TtsCapabilitiesInfoT() {
     this.VoiceDescription = false;
@@ -154,6 +184,8 @@ public class TtsCapabilitiesInfoT
     this.InlineTags = null;
     this.Expressiveness = false;
     this.NumSpeakers = 0;
+    this.Loudness = false;
+    this.Emotions = null;
   }
 }
 
@@ -172,6 +204,8 @@ static public class TtsCapabilitiesInfoVerify
       && verifier.VerifyVectorOfTables(tablePos, 16 /*InlineTags*/, Tryll.TtsInlineTagInfoVerify.Verify, false)
       && verifier.VerifyField(tablePos, 18 /*Expressiveness*/, 1 /*bool*/, 1, false)
       && verifier.VerifyField(tablePos, 20 /*NumSpeakers*/, 4 /*int*/, 4, false)
+      && verifier.VerifyField(tablePos, 22 /*Loudness*/, 1 /*bool*/, 1, false)
+      && verifier.VerifyVectorOfTables(tablePos, 24 /*Emotions*/, Tryll.TtsEmotionInfoVerify.Verify, false)
       && verifier.VerifyTableEnd(tablePos);
   }
 }

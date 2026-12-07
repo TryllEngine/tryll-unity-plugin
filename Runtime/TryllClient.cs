@@ -979,6 +979,7 @@ namespace Tryll.Client
             // reply that lands after play exits still configures the client.
             TryllCalls.CreateSession<bool>(
                 Connection, this, notedName, locale, config,
+                TryllClientIdentity.Runtime, TryllClientIdentity.Platform(),
                 body =>
                 {
                     Connection.SetSessionId(body.SessionId);
@@ -2156,6 +2157,47 @@ namespace Tryll.Client
                     notedId = rid;
                     NoteOutbound(TryllObservationNote.Request(MessageBody.DeleteModelRequest, rid).Fill(n => { n.Text = modelName; }));
                 });
+        }
+
+        /// <summary>
+        /// Editor Model Manager only. Import a .lingotion voice pack (a path on the
+        /// server's machine) into the project's Lingotion folder. Completes with the
+        /// names of the models added; the server lists them at once, no restart.
+        /// </summary>
+        internal Task<(string[] addedModels, TryllError error)> RequestImportLingotionPackAsync(string packPath)
+        {
+            var tcs = new TaskCompletionSource<(string[], TryllError)>();
+            TryllCalls.ImportLingotionPack(
+                Connection, RequestOwner, packPath,
+                (body, err) => tcs.TrySetResult((
+                    err.IsOk ? (body?.AddedModels?.ToArray() ?? Array.Empty<string>()) : Array.Empty<string>(),
+                    err)),
+                rid => NoteOutbound(TryllObservationNote.Request(MessageBody.ImportLingotionPackRequest, rid)
+                    .Fill(n => { n.Text = packPath; })));
+            return tcs.Task;
+        }
+
+        /// <summary>Editor Model Manager only. Lingotion availability and licence status.</summary>
+        internal Task<(TryllLingotionStatus status, TryllError error)> RequestLingotionStatusAsync()
+        {
+            var tcs = new TaskCompletionSource<(TryllLingotionStatus, TryllError)>();
+            TryllCalls.GetLingotionStatus(
+                Connection, RequestOwner,
+                (body, err) => tcs.TrySetResult((
+                    err.IsOk && body != null
+                        ? new TryllLingotionStatus
+                        {
+                            Enabled           = body.Enabled,
+                            Available         = body.Available,
+                            UnavailableReason = body.UnavailableReason ?? string.Empty,
+                            Folder            = body.Folder ?? string.Empty,
+                            Licence           = (TryllLingotionLicenceStatus)(byte)body.Licence,
+                            VoiceCount        = (int)body.VoiceCount,
+                        }
+                        : default,
+                    err)),
+                rid => NoteOutbound(TryllObservationNote.Request(MessageBody.GetLingotionStatusRequest, rid)));
+            return tcs.Task;
         }
 
         /// <summary>

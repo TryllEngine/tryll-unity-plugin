@@ -17,7 +17,7 @@ using Tryll;
 
 namespace Tryll.Generated.Internal {
     internal static class _FpCheck_TryllCalls_gen {
-        private static readonly System.Type _ = typeof(V_b5fd85e0d11e.Fingerprint);
+        private static readonly System.Type _ = typeof(V_5dafbcb50908.Fingerprint);
     }
 }
 
@@ -39,24 +39,24 @@ namespace Tryll.Client.Internal
         /// <summary>CreateSession.</summary>
         internal static void CreateSession(
             TryllConnection conn,
-            object owner, string game_name, string locale, SessionModelConfigT model_config,
+            object owner, string game_name, string locale, SessionModelConfigT model_config, string client_runtime, string client_platform,
             Action<CreateSessionResponseT, TryllError> done,
             Action<ulong> note = null)
         {
             CreateSession<CreateSessionResponseT>(
-                conn, owner, game_name, locale, model_config,
+                conn, owner, game_name, locale, model_config, client_runtime, client_platform,
                 static body => body, done, note);
         }
 
         internal static void CreateSession<R>(
             TryllConnection conn,
-            object owner, string game_name, string locale, SessionModelConfigT model_config,
+            object owner, string game_name, string locale, SessionModelConfigT model_config, string client_runtime, string client_platform,
             Func<CreateSessionResponseT, R> project,
             Action<R, TryllError> done,
             Action<ulong> note = null)
         {
             var requestId = conn.NextRequestId();
-            var frame = ClientCodec.BuildCreateSessionRequest(requestId, game_name, locale, model_config);
+            var frame = ClientCodec.BuildCreateSessionRequest(requestId, game_name, locale, model_config, client_runtime, client_platform);
             conn.CallUnary(
                 owner,
                 requestId,
@@ -1297,6 +1297,72 @@ namespace Tryll.Client.Internal
             var requestId = conn.NextRequestId();
             var frame = ClientCodec.BuildSetAgentDeliveryModeRequest(requestId, agent_id, mode, intensity);
             conn.CallAck(owner, requestId, frame, MessageBody.SetAgentDeliveryModeRequest, done, note);
+        }
+
+
+        /// <summary>ImportLingotionPack.</summary>
+        internal static void ImportLingotionPack(
+            TryllConnection conn,
+            object owner, string pack_path,
+            Action<ImportLingotionPackResponseT, TryllError> done,
+            Action<ulong> note = null)
+        {
+            ImportLingotionPack<ImportLingotionPackResponseT>(
+                conn, owner, pack_path,
+                static body => body, done, note);
+        }
+
+        internal static void ImportLingotionPack<R>(
+            TryllConnection conn,
+            object owner, string pack_path,
+            Func<ImportLingotionPackResponseT, R> project,
+            Action<R, TryllError> done,
+            Action<ulong> note = null)
+        {
+            var requestId = conn.NextRequestId();
+            var frame = ClientCodec.BuildImportLingotionPackRequest(requestId, pack_path);
+            conn.CallUnary(
+                owner,
+                requestId,
+                frame,
+                MessageBody.ImportLingotionPackRequest,
+                MessageBody.ImportLingotionPackResponse,
+                msg => project(msg.BodyAsImportLingotionPackResponse().UnPack()),
+                done,
+                note);
+        }
+
+
+        /// <summary>GetLingotionStatus.</summary>
+        internal static void GetLingotionStatus(
+            TryllConnection conn,
+            object owner,
+            Action<GetLingotionStatusResponseT, TryllError> done,
+            Action<ulong> note = null)
+        {
+            GetLingotionStatus<GetLingotionStatusResponseT>(
+                conn, owner,
+                static body => body, done, note);
+        }
+
+        internal static void GetLingotionStatus<R>(
+            TryllConnection conn,
+            object owner,
+            Func<GetLingotionStatusResponseT, R> project,
+            Action<R, TryllError> done,
+            Action<ulong> note = null)
+        {
+            var requestId = conn.NextRequestId();
+            var frame = ClientCodec.BuildGetLingotionStatusRequest(requestId);
+            conn.CallUnary(
+                owner,
+                requestId,
+                frame,
+                MessageBody.GetLingotionStatusRequest,
+                MessageBody.GetLingotionStatusResponse,
+                msg => project(msg.BodyAsGetLingotionStatusResponse().UnPack()),
+                done,
+                note);
         }
     }
 }

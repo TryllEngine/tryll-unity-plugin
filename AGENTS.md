@@ -1,12 +1,12 @@
 # Tryll Engine (Unity) — context for AI coding agents
 
-**Tryll plugin version:** 0.10.2
+**Tryll plugin version:** 0.11.0
 
 You are looking at the Tryll Unity package. This file is a **map, not a manual** — it gives
 you the mental model and the gotchas, then points at the full docs. Fetch a linked page
 whenever you need detail; do not guess an API from its name.
 
-- Full docs index for agents: **<https://docs.tryllengine.com/v0.10/llms.txt>**
+- Full docs index for agents: **<https://docs.tryllengine.com/v0.11/llms.txt>**
 - Every page below is also available as clean Markdown by swapping `.html` → `.md`.
 - **If this file and the docs disagree, the docs win.** This file ships frozen inside the
   package; the site tracks the current release.
@@ -16,8 +16,10 @@ whenever you need detail; do not guess an API from its name.
 ## What Tryll is
 
 Tryll runs **small language models on the player's own machine**. A C++ TCP server
-(`tryll_server.exe`, bundled in this package under `.Server/Default/`) hosts the models;
-your C# code drives it over a binary FlatBuffers protocol. No cloud API, no API keys, no
+(`tryll_server.exe` on Windows, or `tryll_server` on Apple Silicon macOS; the Welcome
+window downloads it once per package version, into `%LOCALAPPDATA%\Tryll\server\<version>\`
+on Windows or `~/Library/Application Support/Tryll/server/<version>/` on macOS, outside
+the project) hosts the models;your C# code drives it over a binary FlatBuffers protocol. No cloud API, no API keys, no
 per-token cost, works offline.
 
 The practical consequences: models are **files that must exist on disk** before use, VRAM
@@ -41,8 +43,8 @@ once and re-walked on every user turn.
 
 Read these two pages before writing any graph:
 
-- <https://docs.tryllengine.com/v0.10/concepts/workflows-graphs-nodes.md>
-- <https://docs.tryllengine.com/v0.10/concepts/slots-and-inter-node-value-passing.md>
+- <https://docs.tryllengine.com/v0.11/concepts/workflows-graphs-nodes.md>
+- <https://docs.tryllengine.com/v0.11/concepts/slots-and-inter-node-value-passing.md>
 
 ## Things that differ from cloud LLM SDKs
 
@@ -103,7 +105,7 @@ These are the mistakes an agent makes by pattern-matching on OpenAI/Anthropic SD
 | Give an agent a voice (required when a node speaks) | `TryllVoiceProfile` asset (**Assets → Create → Tryll → Voice Profile**) on `TryllAgentComponent.Voice`; runtime `SetVoiceAsync` / `SetDeliveryModeAsync` |
 | Play streamed TTS audio | `TryllSpeaker` |
 | Move a face's mouth with the TTS voice | `TryllLipSync` (next to `TryllSpeaker`; the voice profile needs `EmitVisemes`) |
-| Capture mic → speech-to-text | `TryllVoiceInputComponent` |
+| Capture mic → speech-to-text | `TryllVoiceInputComponent`; commit text only on `UtteranceFinal` (it repeats every `SegmentFinal`); `hotwordsStoragePath` for game names the recognizer mishears |
 | Read/write per-agent Variables | `agent.Variables` on `TryllAgent` |
 
 Key members — see the reference pages for exact signatures:
@@ -143,38 +145,41 @@ In the Editor, the server starts only after the person accepts the Tryll Runtime
 **Window → Tryll → Welcome**. Until then, a start fails with "Accept the Tryll Runtime Licence in
 the Tryll Welcome window first." Batch mode and players are not gated.
 
-Full walkthrough: <https://docs.tryllengine.com/v0.10/getting-started/first-inference-unity.md>
+Full walkthrough: <https://docs.tryllengine.com/v0.11/getting-started/first-inference-unity.md>
 
 ## Where to look for what
 
 | Question | Page |
 |---|---|
-| What does this term mean? | [glossary](https://docs.tryllengine.com/v0.10/reference/glossary.md) |
-| Which node do I need? | [nodes index](https://docs.tryllengine.com/v0.10/reference/nodes/index.md) |
+| What does this term mean? | [glossary](https://docs.tryllengine.com/v0.11/reference/glossary.md) |
+| Which node do I need? | [nodes index](https://docs.tryllengine.com/v0.11/reference/nodes/index.md) |
 | What params does node X take? | `reference/nodes/<node>.md` |
-| Every field on agent creation | [agent-parameters](https://docs.tryllengine.com/v0.10/reference/agent-parameters.md) |
-| What does this error code mean? | [error-codes](https://docs.tryllengine.com/v0.10/reference/error-codes.md) |
-| Simplest working graph | [build a chat agent](https://docs.tryllengine.com/v0.10/how-to/build-chat-agent-with-graph.md) |
-| Answer from my own data (RAG) | [create a RAG assistant](https://docs.tryllengine.com/v0.10/how-to/create-simple-rag-assistant.md) |
-| Give an NPC a voice | [add voice output](https://docs.tryllengine.com/v0.10/how-to/add-voice-to-an-agent.md) |
-| Lip-sync a speaking character | [add lip sync](https://docs.tryllengine.com/v0.10/how-to/add-lip-sync-to-a-character.md) |
-| Let the model call game code | [tool calls](https://docs.tryllengine.com/v0.10/how-to/define-and-handle-tool-calls.md) |
-| Test tools in Chat / Dialog Lab | [test tool calls in the editor](https://docs.tryllengine.com/v0.10/how-to/test-tool-calls-in-editor.md) |
-| Which model for tool calls | [compare tool-call models](https://docs.tryllengine.com/v0.10/how-to/compare-tool-call-models.md) |
-| Shape a tool schema / prompt | [design a tool-call prompt](https://docs.tryllengine.com/v0.10/how-to/design-a-tool-call-prompt.md) |
-| Feed game state into prompts | [drive prompts from game state](https://docs.tryllengine.com/v0.10/how-to/drive-prompts-and-retrieval-from-game-state.md) |
-| Localize a prompt as a Text ID | [localize prompts](https://docs.tryllengine.com/v0.10/how-to/localize-prompts.md) |
-| Live server RAM / VRAM | [inspect server memory](https://docs.tryllengine.com/v0.10/how-to/inspect-server-memory.md) |
-| Force JSON / structured output | [constrain with a grammar](https://docs.tryllengine.com/v0.10/how-to/constrain-output-with-a-grammar.md) |
-| RAM / VRAM cost | [estimate memory footprint](https://docs.tryllengine.com/v0.10/how-to/estimate-memory-footprint.md) |
-| Ship storage files in a build | [ship storage folders](https://docs.tryllengine.com/v0.10/how-to/ship-storage-folders-for-builds.md) |
-| Unity API details | [Unity client API](https://docs.tryllengine.com/v0.10/reference/client-api/unity/index.md) |
+| Every field on agent creation | [agent-parameters](https://docs.tryllengine.com/v0.11/reference/agent-parameters.md) |
+| What does this error code mean? | [error-codes](https://docs.tryllengine.com/v0.11/reference/error-codes.md) |
+| Simplest working graph | [build a chat agent](https://docs.tryllengine.com/v0.11/how-to/build-chat-agent-with-graph.md) |
+| Answer from my own data (RAG) | [create a RAG assistant](https://docs.tryllengine.com/v0.11/how-to/create-simple-rag-assistant.md) |
+| Give an NPC a voice | [add voice output](https://docs.tryllengine.com/v0.11/how-to/add-voice-to-an-agent.md) |
+| Let the player talk (speech-to-text) | [use voice input](https://docs.tryllengine.com/v0.11/how-to/use-voice-input.md) |
+| Recognizer mishears NPC / place / spell names | [hotwords](https://docs.tryllengine.com/v0.11/how-to/use-voice-input-hotwords.md) |
+| Lip-sync a speaking character | [add lip sync](https://docs.tryllengine.com/v0.11/how-to/add-lip-sync-to-a-character.md) |
+| Let the model call game code | [tool calls](https://docs.tryllengine.com/v0.11/how-to/define-and-handle-tool-calls.md) |
+| Test tools in Chat / Dialog Lab | [test tool calls in the editor](https://docs.tryllengine.com/v0.11/how-to/test-tool-calls-in-editor.md) |
+| Which model for tool calls | [compare tool-call models](https://docs.tryllengine.com/v0.11/how-to/compare-tool-call-models.md) |
+| Shape a tool schema / prompt | [design a tool-call prompt](https://docs.tryllengine.com/v0.11/how-to/design-a-tool-call-prompt.md) |
+| Feed game state into prompts | [drive prompts from game state](https://docs.tryllengine.com/v0.11/how-to/drive-prompts-and-retrieval-from-game-state.md) |
+| Localize a prompt as a Text ID | [localize prompts](https://docs.tryllengine.com/v0.11/how-to/localize-prompts.md) |
+| Live server RAM / VRAM | [inspect server memory](https://docs.tryllengine.com/v0.11/how-to/inspect-server-memory.md) |
+| Force JSON / structured output | [constrain with a grammar](https://docs.tryllengine.com/v0.11/how-to/constrain-output-with-a-grammar.md) |
+| RAM / VRAM cost | [estimate memory footprint](https://docs.tryllengine.com/v0.11/how-to/estimate-memory-footprint.md) |
+| Ship storage files in a build | [ship storage folders](https://docs.tryllengine.com/v0.11/how-to/ship-storage-folders-for-builds.md) |
+| Unity API details | [Unity client API](https://docs.tryllengine.com/v0.11/reference/client-api/unity/index.md) |
 
 ## Do not
 
 - **Do not edit anything under `Runtime/Generated/`.** It is generated from the wire
   schema and will be overwritten. Node params and builder methods live there.
-- **Do not edit `.Server/`.** That is the bundled server binary and its data.
+- **Do not edit the installed server** under `%LOCALAPPDATA%\Tryll\server\`. It is
+  shared by every project on the computer; re-download it from the Welcome window instead.
 - Do not put the storage root under `Assets/` — use `TryllStorage/` at the project
   root. Client Dev model downloads and derived files write there; Unity must not
   track them. Player builds stage that folder to `StreamingAssets/Tryll/` and

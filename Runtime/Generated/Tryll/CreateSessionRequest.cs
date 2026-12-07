@@ -31,8 +31,8 @@ public struct CreateSessionRequest : IFlatbufferObject
 
   public ulong RequestId { get { int o = __p.__offset(4); return o != 0 ? __p.bb.GetUlong(o + __p.bb_pos) : (ulong)0; } }
   /// Identifies the integration (e.g. "test-chat", "qa-and-eval", "<partner-game>").
-  /// Used for telemetry grouping.  Nullable — omitting it is valid for backward
-  /// compatibility; the server will default to "unknown" when telemetry is enabled.
+  /// Logs and the dev monitor only — not a PostHog property. Nullable; the
+  /// server defaults an empty value to the launcher project name, then "unknown".
   public string GameName { get { int o = __p.__offset(6); return o != 0 ? __p.__string(o + __p.bb_pos) : null; } }
 #if ENABLE_SPAN_T
   public Span<byte> GetGameNameBytes() { return __p.__vector_as_span<byte>(6, 1); }
@@ -73,25 +73,53 @@ public struct CreateSessionRequest : IFlatbufferObject
   /// implementation per model type. Nested one level rather than held as two
   /// vectors directly here; see SessionModelConfig for why that matters.
   public Tryll.SessionModelConfig? ModelConfig { get { int o = __p.__offset(10); return o != 0 ? (Tryll.SessionModelConfig?)(new Tryll.SessionModelConfig()).__assign(__p.__indirect(o + __p.bb_pos), __p.bb) : null; } }
+  /// Which SDK opened this session: "unity", "unreal", "cpp", or "python".
+  /// Empty or omitted stays "unknown". Any other token is stored as "other".
+  /// Filled by the SDK, not by game code. This is not the process that
+  /// started the server.
+  public string ClientRuntime { get { int o = __p.__offset(12); return o != 0 ? __p.__string(o + __p.bb_pos) : null; } }
+#if ENABLE_SPAN_T
+  public Span<byte> GetClientRuntimeBytes() { return __p.__vector_as_span<byte>(12, 1); }
+#else
+  public ArraySegment<byte>? GetClientRuntimeBytes() { return __p.__vector_as_arraysegment(12); }
+#endif
+  public byte[] GetClientRuntimeArray() { return __p.__vector_as_array<byte>(12); }
+  /// OS the connecting client is running on: "windows", "macos", "linux",
+  /// "android", "ios", "tvos", or "webgl". Empty or omitted stays "unknown".
+  /// Any other token is stored as "other". The editor reports its host OS,
+  /// not the selected build target.
+  public string ClientPlatform { get { int o = __p.__offset(14); return o != 0 ? __p.__string(o + __p.bb_pos) : null; } }
+#if ENABLE_SPAN_T
+  public Span<byte> GetClientPlatformBytes() { return __p.__vector_as_span<byte>(14, 1); }
+#else
+  public ArraySegment<byte>? GetClientPlatformBytes() { return __p.__vector_as_arraysegment(14); }
+#endif
+  public byte[] GetClientPlatformArray() { return __p.__vector_as_array<byte>(14); }
 
   public static Offset<Tryll.CreateSessionRequest> CreateCreateSessionRequest(FlatBufferBuilder builder,
       ulong request_id = 0,
       StringOffset game_nameOffset = default(StringOffset),
       StringOffset localeOffset = default(StringOffset),
-      Offset<Tryll.SessionModelConfig> model_configOffset = default(Offset<Tryll.SessionModelConfig>)) {
-    builder.StartTable(4);
+      Offset<Tryll.SessionModelConfig> model_configOffset = default(Offset<Tryll.SessionModelConfig>),
+      StringOffset client_runtimeOffset = default(StringOffset),
+      StringOffset client_platformOffset = default(StringOffset)) {
+    builder.StartTable(6);
     CreateSessionRequest.AddRequestId(builder, request_id);
+    CreateSessionRequest.AddClientPlatform(builder, client_platformOffset);
+    CreateSessionRequest.AddClientRuntime(builder, client_runtimeOffset);
     CreateSessionRequest.AddModelConfig(builder, model_configOffset);
     CreateSessionRequest.AddLocale(builder, localeOffset);
     CreateSessionRequest.AddGameName(builder, game_nameOffset);
     return CreateSessionRequest.EndCreateSessionRequest(builder);
   }
 
-  public static void StartCreateSessionRequest(FlatBufferBuilder builder) { builder.StartTable(4); }
+  public static void StartCreateSessionRequest(FlatBufferBuilder builder) { builder.StartTable(6); }
   public static void AddRequestId(FlatBufferBuilder builder, ulong requestId) { builder.AddUlong(0, requestId, 0); }
   public static void AddGameName(FlatBufferBuilder builder, StringOffset gameNameOffset) { builder.AddOffset(1, gameNameOffset.Value, 0); }
   public static void AddLocale(FlatBufferBuilder builder, StringOffset localeOffset) { builder.AddOffset(2, localeOffset.Value, 0); }
   public static void AddModelConfig(FlatBufferBuilder builder, Offset<Tryll.SessionModelConfig> modelConfigOffset) { builder.AddOffset(3, modelConfigOffset.Value, 0); }
+  public static void AddClientRuntime(FlatBufferBuilder builder, StringOffset clientRuntimeOffset) { builder.AddOffset(4, clientRuntimeOffset.Value, 0); }
+  public static void AddClientPlatform(FlatBufferBuilder builder, StringOffset clientPlatformOffset) { builder.AddOffset(5, clientPlatformOffset.Value, 0); }
   public static Offset<Tryll.CreateSessionRequest> EndCreateSessionRequest(FlatBufferBuilder builder) {
     int o = builder.EndTable();
     return new Offset<Tryll.CreateSessionRequest>(o);
@@ -106,18 +134,24 @@ public struct CreateSessionRequest : IFlatbufferObject
     _o.GameName = this.GameName;
     _o.Locale = this.Locale;
     _o.ModelConfig = this.ModelConfig.HasValue ? this.ModelConfig.Value.UnPack() : null;
+    _o.ClientRuntime = this.ClientRuntime;
+    _o.ClientPlatform = this.ClientPlatform;
   }
   public static Offset<Tryll.CreateSessionRequest> Pack(FlatBufferBuilder builder, CreateSessionRequestT _o) {
     if (_o == null) return default(Offset<Tryll.CreateSessionRequest>);
     var _game_name = _o.GameName == null ? default(StringOffset) : builder.CreateString(_o.GameName);
     var _locale = _o.Locale == null ? default(StringOffset) : builder.CreateString(_o.Locale);
     var _model_config = _o.ModelConfig == null ? default(Offset<Tryll.SessionModelConfig>) : Tryll.SessionModelConfig.Pack(builder, _o.ModelConfig);
+    var _client_runtime = _o.ClientRuntime == null ? default(StringOffset) : builder.CreateString(_o.ClientRuntime);
+    var _client_platform = _o.ClientPlatform == null ? default(StringOffset) : builder.CreateString(_o.ClientPlatform);
     return CreateCreateSessionRequest(
       builder,
       _o.RequestId,
       _game_name,
       _locale,
-      _model_config);
+      _model_config,
+      _client_runtime,
+      _client_platform);
   }
 }
 
@@ -127,12 +161,16 @@ public class CreateSessionRequestT
   public string GameName { get; set; }
   public string Locale { get; set; }
   public Tryll.SessionModelConfigT ModelConfig { get; set; }
+  public string ClientRuntime { get; set; }
+  public string ClientPlatform { get; set; }
 
   public CreateSessionRequestT() {
     this.RequestId = 0;
     this.GameName = null;
     this.Locale = null;
     this.ModelConfig = null;
+    this.ClientRuntime = null;
+    this.ClientPlatform = null;
   }
 }
 
@@ -146,6 +184,8 @@ static public class CreateSessionRequestVerify
       && verifier.VerifyString(tablePos, 6 /*GameName*/, false)
       && verifier.VerifyString(tablePos, 8 /*Locale*/, false)
       && verifier.VerifyTable(tablePos, 10 /*ModelConfig*/, Tryll.SessionModelConfigVerify.Verify, false)
+      && verifier.VerifyString(tablePos, 12 /*ClientRuntime*/, false)
+      && verifier.VerifyString(tablePos, 14 /*ClientPlatform*/, false)
       && verifier.VerifyTableEnd(tablePos);
   }
 }

@@ -39,6 +39,7 @@ namespace Tryll.Client
         public const string TypeWordCount = "word_count";
         public const string TypeIntentIs = "intent_is";
         public const string TypeIntentNotFound = "intent_not_found";
+        public const string TypeIntentUnsure = "intent_unsure";
         public const string TypeAttributeEquals = "attribute_equals";
         public const string TypeAttributeInRange = "attribute_in_range";
         public const string TypeCallsTool = "calls_tool";
@@ -56,6 +57,7 @@ namespace Tryll.Client
                 case TypeWordCount: return new TryllWordCountCheck();
                 case TypeIntentIs: return new TryllIntentIsCheck();
                 case TypeIntentNotFound: return new TryllIntentNotFoundCheck();
+                case TypeIntentUnsure: return new TryllIntentUnsureCheck();
                 case TypeAttributeEquals: return new TryllAttributeEqualsCheck();
                 case TypeAttributeInRange: return new TryllAttributeInRangeCheck();
                 case TypeCallsTool: return new TryllCallsToolCheck();
@@ -123,6 +125,17 @@ namespace Tryll.Client
     {
         public string Node = "";
         public override string TypeId => TypeIntentNotFound;
+    }
+
+    /// <summary>
+    /// An addressed classifier took the unsure exit. Empty Node = any classifier.
+    /// The logprob classifier has no unsure exit, so a near-tie there stays not_found.
+    /// </summary>
+    [Serializable, AddTypeMenu("Intent/Intent is unsure", 32)]
+    public sealed class TryllIntentUnsureCheck : TryllDialogCheck
+    {
+        public string Node = "";
+        public override string TypeId => TypeIntentUnsure;
     }
 
     /// <summary>A ClassifyAttributesLLM slot equals <see cref="Value"/> exactly.</summary>

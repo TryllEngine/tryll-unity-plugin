@@ -26,7 +26,7 @@ namespace Tryll.Client.Editor
 
         static TryllLicenceGate()
         {
-#if UNITY_EDITOR_WIN
+#if UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
             TryllServerProcess.EditorLaunchBlockReason = BlockReason;
 #endif
             TryllLicence.DeleteStaleKeys();

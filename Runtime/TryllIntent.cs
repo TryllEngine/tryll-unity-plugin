@@ -17,8 +17,23 @@ namespace Tryll.Client
         public ulong RecordIndex;
         public float Distance;
         public string NotFoundReason;
+        /// <summary>"found", "unsure" or "not_found". Derived from NotFoundReason when an older server omits it.</summary>
+        public string Status;
+        public string RunnerUpIntent;
+        public bool HasRunnerUp;
+        public float RunnerUpDistance;
+        public bool HasMargin;
+        public float Margin;
+        public string PolicyClass;
+        /// <summary>LinearHead match mode only: the winner's probability.</summary>
+        public bool HasProbability;
+        public float Probability;
+        /// <summary>LinearHead match mode only: the runner-up's probability.</summary>
+        public bool HasRunnerUpProbability;
+        public float RunnerUpProbability;
 
         public bool Accepted => string.IsNullOrEmpty(NotFoundReason);
+        public bool Unsure => Status == "unsure";
 
         public override string ToString()
             => Accepted

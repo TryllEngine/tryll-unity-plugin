@@ -122,6 +122,10 @@ public struct Message : IFlatbufferObject
   public Tryll.TtsVisemeFrame BodyAsTtsVisemeFrame() { return Body<Tryll.TtsVisemeFrame>().Value; }
   public Tryll.SetAgentVoiceRequest BodyAsSetAgentVoiceRequest() { return Body<Tryll.SetAgentVoiceRequest>().Value; }
   public Tryll.SetAgentDeliveryModeRequest BodyAsSetAgentDeliveryModeRequest() { return Body<Tryll.SetAgentDeliveryModeRequest>().Value; }
+  public Tryll.ImportLingotionPackRequest BodyAsImportLingotionPackRequest() { return Body<Tryll.ImportLingotionPackRequest>().Value; }
+  public Tryll.ImportLingotionPackResponse BodyAsImportLingotionPackResponse() { return Body<Tryll.ImportLingotionPackResponse>().Value; }
+  public Tryll.GetLingotionStatusRequest BodyAsGetLingotionStatusRequest() { return Body<Tryll.GetLingotionStatusRequest>().Value; }
+  public Tryll.GetLingotionStatusResponse BodyAsGetLingotionStatusResponse() { return Body<Tryll.GetLingotionStatusResponse>().Value; }
 
   public static Offset<Tryll.Message> CreateMessage(FlatBufferBuilder builder,
       Tryll.MessageBody body_type = Tryll.MessageBody.NONE,
@@ -438,6 +442,18 @@ public struct Message : IFlatbufferObject
         break;
       case Tryll.MessageBody.SetAgentDeliveryModeRequest:
         _o.Body.Value = this.Body<Tryll.SetAgentDeliveryModeRequest>().HasValue ? this.Body<Tryll.SetAgentDeliveryModeRequest>().Value.UnPack() : null;
+        break;
+      case Tryll.MessageBody.ImportLingotionPackRequest:
+        _o.Body.Value = this.Body<Tryll.ImportLingotionPackRequest>().HasValue ? this.Body<Tryll.ImportLingotionPackRequest>().Value.UnPack() : null;
+        break;
+      case Tryll.MessageBody.ImportLingotionPackResponse:
+        _o.Body.Value = this.Body<Tryll.ImportLingotionPackResponse>().HasValue ? this.Body<Tryll.ImportLingotionPackResponse>().Value.UnPack() : null;
+        break;
+      case Tryll.MessageBody.GetLingotionStatusRequest:
+        _o.Body.Value = this.Body<Tryll.GetLingotionStatusRequest>().HasValue ? this.Body<Tryll.GetLingotionStatusRequest>().Value.UnPack() : null;
+        break;
+      case Tryll.MessageBody.GetLingotionStatusResponse:
+        _o.Body.Value = this.Body<Tryll.GetLingotionStatusResponse>().HasValue ? this.Body<Tryll.GetLingotionStatusResponse>().Value.UnPack() : null;
         break;
     }
   }

@@ -108,6 +108,10 @@ public enum MessageBody : byte
   TtsVisemeFrame = 94,
   SetAgentVoiceRequest = 95,
   SetAgentDeliveryModeRequest = 96,
+  ImportLingotionPackRequest = 97,
+  ImportLingotionPackResponse = 98,
+  GetLingotionStatusRequest = 99,
+  GetLingotionStatusResponse = 100,
 };
 
 public class MessageBodyUnion {
@@ -312,6 +316,14 @@ public class MessageBodyUnion {
   public static MessageBodyUnion FromSetAgentVoiceRequest(Tryll.SetAgentVoiceRequestT _setagentvoicerequest) { return new MessageBodyUnion{ Type = MessageBody.SetAgentVoiceRequest, Value = _setagentvoicerequest }; }
   public Tryll.SetAgentDeliveryModeRequestT AsSetAgentDeliveryModeRequest() { return this.As<Tryll.SetAgentDeliveryModeRequestT>(); }
   public static MessageBodyUnion FromSetAgentDeliveryModeRequest(Tryll.SetAgentDeliveryModeRequestT _setagentdeliverymoderequest) { return new MessageBodyUnion{ Type = MessageBody.SetAgentDeliveryModeRequest, Value = _setagentdeliverymoderequest }; }
+  public Tryll.ImportLingotionPackRequestT AsImportLingotionPackRequest() { return this.As<Tryll.ImportLingotionPackRequestT>(); }
+  public static MessageBodyUnion FromImportLingotionPackRequest(Tryll.ImportLingotionPackRequestT _importlingotionpackrequest) { return new MessageBodyUnion{ Type = MessageBody.ImportLingotionPackRequest, Value = _importlingotionpackrequest }; }
+  public Tryll.ImportLingotionPackResponseT AsImportLingotionPackResponse() { return this.As<Tryll.ImportLingotionPackResponseT>(); }
+  public static MessageBodyUnion FromImportLingotionPackResponse(Tryll.ImportLingotionPackResponseT _importlingotionpackresponse) { return new MessageBodyUnion{ Type = MessageBody.ImportLingotionPackResponse, Value = _importlingotionpackresponse }; }
+  public Tryll.GetLingotionStatusRequestT AsGetLingotionStatusRequest() { return this.As<Tryll.GetLingotionStatusRequestT>(); }
+  public static MessageBodyUnion FromGetLingotionStatusRequest(Tryll.GetLingotionStatusRequestT _getlingotionstatusrequest) { return new MessageBodyUnion{ Type = MessageBody.GetLingotionStatusRequest, Value = _getlingotionstatusrequest }; }
+  public Tryll.GetLingotionStatusResponseT AsGetLingotionStatusResponse() { return this.As<Tryll.GetLingotionStatusResponseT>(); }
+  public static MessageBodyUnion FromGetLingotionStatusResponse(Tryll.GetLingotionStatusResponseT _getlingotionstatusresponse) { return new MessageBodyUnion{ Type = MessageBody.GetLingotionStatusResponse, Value = _getlingotionstatusresponse }; }
 
   public static int Pack(Google.FlatBuffers.FlatBufferBuilder builder, MessageBodyUnion _o) {
     switch (_o.Type) {
@@ -412,6 +424,10 @@ public class MessageBodyUnion {
       case MessageBody.TtsVisemeFrame: return Tryll.TtsVisemeFrame.Pack(builder, _o.AsTtsVisemeFrame()).Value;
       case MessageBody.SetAgentVoiceRequest: return Tryll.SetAgentVoiceRequest.Pack(builder, _o.AsSetAgentVoiceRequest()).Value;
       case MessageBody.SetAgentDeliveryModeRequest: return Tryll.SetAgentDeliveryModeRequest.Pack(builder, _o.AsSetAgentDeliveryModeRequest()).Value;
+      case MessageBody.ImportLingotionPackRequest: return Tryll.ImportLingotionPackRequest.Pack(builder, _o.AsImportLingotionPackRequest()).Value;
+      case MessageBody.ImportLingotionPackResponse: return Tryll.ImportLingotionPackResponse.Pack(builder, _o.AsImportLingotionPackResponse()).Value;
+      case MessageBody.GetLingotionStatusRequest: return Tryll.GetLingotionStatusRequest.Pack(builder, _o.AsGetLingotionStatusRequest()).Value;
+      case MessageBody.GetLingotionStatusResponse: return Tryll.GetLingotionStatusResponse.Pack(builder, _o.AsGetLingotionStatusResponse()).Value;
     }
   }
 }
@@ -712,6 +728,18 @@ static public class MessageBodyVerify
         break;
       case MessageBody.SetAgentDeliveryModeRequest:
         result = Tryll.SetAgentDeliveryModeRequestVerify.Verify(verifier, tablePos);
+        break;
+      case MessageBody.ImportLingotionPackRequest:
+        result = Tryll.ImportLingotionPackRequestVerify.Verify(verifier, tablePos);
+        break;
+      case MessageBody.ImportLingotionPackResponse:
+        result = Tryll.ImportLingotionPackResponseVerify.Verify(verifier, tablePos);
+        break;
+      case MessageBody.GetLingotionStatusRequest:
+        result = Tryll.GetLingotionStatusRequestVerify.Verify(verifier, tablePos);
+        break;
+      case MessageBody.GetLingotionStatusResponse:
+        result = Tryll.GetLingotionStatusResponseVerify.Verify(verifier, tablePos);
         break;
       default: result = true;
         break;

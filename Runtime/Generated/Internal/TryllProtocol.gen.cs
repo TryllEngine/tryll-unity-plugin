@@ -11,7 +11,7 @@ namespace Tryll.Client
     public static partial class TryllProtocol
     {
         /// <summary>Current wire protocol version, sent in ConnectionReady.</summary>
-        public const uint Version = 29;
+        public const uint Version = 35;
 
         /// <summary>Max FlatBuffers payload bytes, excluding the 4-byte length prefix.</summary>
         public const uint MaxFramePayloadBytes = 1048576;

@@ -36,25 +36,39 @@ namespace Tryll.Client.Editor
         internal sealed class Variant
         {
             public string name;
+            /// <summary>Optional platform id (<c>win64</c>, <c>macos-arm64</c>); absent means <c>win64</c>.</summary>
+            public string platform;
             public string file;
             public long size;
             public string sha256;
+
+            /// <summary><see cref="platform"/>, or <c>win64</c> when the pin omits it.</summary>
+            internal string EffectivePlatform
+                => string.IsNullOrEmpty(platform) ? Internal.TryllPlatform.Win64 : platform;
         }
 
-        internal Variant Find(string name)
+        /// <summary>The variant named <paramref name="name"/> for this editor's platform.</summary>
+        internal Variant Find(string name) => Find(name, Internal.TryllPlatform.PlatformId);
+
+        internal Variant Find(string name, string platformId)
         {
             if (variants == null) return null;
             foreach (var v in variants)
-                if (v != null && string.Equals(v.name, name, StringComparison.Ordinal))
+                if (v != null && string.Equals(v.name, name, StringComparison.Ordinal)
+                    && string.Equals(v.EffectivePlatform, platformId, StringComparison.OrdinalIgnoreCase))
                     return v;
             return null;
         }
 
-        internal Variant FindBySha256(string sha256)
+        /// <summary>The variant with this SHA-256 for this editor's platform.</summary>
+        internal Variant FindBySha256(string sha256) => FindBySha256(sha256, Internal.TryllPlatform.PlatformId);
+
+        internal Variant FindBySha256(string sha256, string platformId)
         {
             if (variants == null || string.IsNullOrEmpty(sha256)) return null;
             foreach (var v in variants)
-                if (v != null && string.Equals(v.sha256, sha256, StringComparison.OrdinalIgnoreCase))
+                if (v != null && string.Equals(v.sha256, sha256, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(v.EffectivePlatform, platformId, StringComparison.OrdinalIgnoreCase))
                     return v;
             return null;
         }

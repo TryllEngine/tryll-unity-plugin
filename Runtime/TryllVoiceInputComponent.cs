@@ -80,8 +80,10 @@ namespace Tryll.Client
         [Tooltip("Padding (ms) added around detected speech.")]
         public uint vadSpeechPadMs = 250;
 
-        [Tooltip("Relative path (resolved against Storage Data Folder) to a UTF-8 " +
-                 "phrase list (one phrase per line). Empty disables hotword biasing.")]
+        [Tooltip("Game words the recognizer should prefer, such as NPC, place and spell " +
+                 "names it mishears. Relative path (resolved against Storage Data Folder) " +
+                 "to a UTF-8 phrase list, one phrase per line. Empty disables hotword " +
+                 "biasing. See the 'Bias Voice Input with Hotwords' guide.")]
         [TryllFilePicker]
         public string hotwordsStoragePath = "";
 
@@ -149,6 +151,8 @@ namespace Tryll.Client
         private bool      _createSkippedNoMic;
         // Message of the problem already logged, so a repeated failure stays quiet.
         private string    _loggedMicProblem;
+        private Internal.TryllSilentCaptureDetector _silentCapture;
+        private string    _loggedSilentCapture;
 
         private string Device => string.IsNullOrEmpty(micDeviceName) ? null : micDeviceName;
 
@@ -382,13 +386,17 @@ namespace Tryll.Client
                 string device = Device == null ? "The default microphone" : $"Microphone '{Device}'";
                 SetMicrophoneStatus(TryllMicrophoneStatus.CaptureFailed,
                     $"{device} could not be opened. It may be in use by another app or blocked " +
-                    "by Windows microphone privacy settings. Voice input is unavailable until it opens.");
+                    (Internal.TryllPlatform.IsMacOS
+                        ? "by macOS microphone privacy settings (System Settings > Privacy & Security > Microphone). "
+                        : "by Windows microphone privacy settings. ") +
+                    "Voice input is unavailable until it opens.");
                 return false;
             }
             if (MicrophoneStatus != TryllMicrophoneStatus.Available)
                 SetMicrophoneStatus(TryllMicrophoneStatus.Available, null);
 
             _readPos = 0;
+            _silentCapture.Reset();
             _pumpCoroutine = StartCoroutine(PumpLoop());
             return true;
         }
@@ -436,6 +444,9 @@ namespace Tryll.Client
                 _micClip.GetData(floats, _readPos);   // GetData wraps the ring buffer
                 _readPos = (_readPos + avail) % clipSamples;
 
+                if (_silentCapture.Add(floats, avail, _nativeRate))
+                    ReportSilentCapture();
+
                 var pcm = new short[avail];
                 for (int i = 0; i < avail; i++)
                 {
@@ -445,6 +456,31 @@ namespace Tryll.Client
 
                 Voice?.SendAudioBuffer(pcm);
             }
+        }
+
+        /// <summary>
+        /// The microphone opened but has delivered only zero samples. The status stays
+        /// <see cref="TryllMicrophoneStatus.Available"/> (the device did open); the warning
+        /// says what to check, once per distinct message.
+        /// </summary>
+        private void ReportSilentCapture()
+        {
+            string device = Device == null ? "The default microphone" : $"Microphone '{Device}'";
+            string problem =
+                $"{device} is open but delivers only silence, so nothing will be transcribed. " +
+                (Internal.TryllPlatform.IsMacOS
+                    ? "On macOS this means the app has no microphone access. If Unity is listed under " +
+                      "System Settings > Privacy & Security > Microphone, switch it on there. If it is " +
+                      "not listed and the Editor was started from Unity Hub, macOS counted the request " +
+                      "against Unity Hub and refused it without asking: quit the Editor and start it " +
+                      "without the Hub (open -na <path to Unity.app> --args -projectPath <project folder>), " +
+                      "then allow the microphone when macOS asks. A player build also needs " +
+                      "a Microphone Usage Description in Player Settings, or macOS never asks. "
+                    : "Check that microphone access is on in Windows privacy settings. ") +
+                "Also check that the input is not muted and its level is not zero.";
+            if (problem == _loggedSilentCapture) return;
+            _loggedSilentCapture = problem;
+            TryllLog.Warning($"TryllVoiceInputComponent on '{OwnerPath()}': {problem}");
         }
 
         // ── Microphone check ───────────────────────────────────────────────────
